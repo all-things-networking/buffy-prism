@@ -68,10 +68,12 @@ known):
   certificate, so this outer search only tightens the bound; it is the one-dimensional case of
   the bilinear (theta, a) problem that Wang et al. avoid by fixing theta.
 
-Queues other than the target get a support set (emptiness, a linear term, three
-exponentials): they matter to the target's value function only through how often it is served.
-On the two-flow scheduler, one exponential for the other queue left flow 1's loss certificate
-11x above the true value; three bring it to about 3x.
+Queues other than the target get a support set (emptiness, a linear term, five
+exponentials): they matter to the target's value function only through how often it is served,
+but that dependence must be captured. On the two-flow scheduler at P = 0.7, three exponentials
+for the other queue leave flow 1's loss certificate about 7.6x above the true value; five
+(rates 0.05, 0.1, 0.3, 0.5, 1) bring it to 1.6-2x, and flow 1's deep tails from up to 10x to
+under 2x.
 The basis is orthonormalised (SVD) before the LP, since exponentials on a theta grid are nearly
 collinear.
 
@@ -82,7 +84,8 @@ adds the worst ones (cutting planes, i.e. the counterexample-guided learner-veri
 Ravanbakhsh & Sankaranarayanan 2019 and Chatterjee et al. TACAS 2023). Soundness does not depend
 on the LP solver: the certified value is *defined* as the verifier's maximum, plus a floating-point
 error term. Holes in the program (Buffy constants) are searched outside the LP, one coordinate
-at a time. On the models here (up to a few thousand states) the LP over every state with the
+at a time. A required cost is certified only until its bound is met; only the objective is
+tightened. On the models here (up to a few thousand states) the LP over every state with the
 dual simplex is faster than the cutting-plane loop, which starts from a random subset and needs
 many rounds; the loop is used above 20,000 states.
 

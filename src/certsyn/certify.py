@@ -88,9 +88,10 @@ def _solve_lp(D: np.ndarray, c: np.ndarray, rows: np.ndarray, bound: float):
 def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cost",
             max_rounds: int = 40, init_states: int = 20000, add_per_round: int = 2000,
             rel_tol: float = 1e-3, coeff_bound: float = 1e15, seed: int = 0,
-            scale: float = 1.0) -> Certificate:
+            scale: float = 1.0, stop_below: float | None = None) -> Certificate:
     """Certificate for the long-run average of `c` over the template `basis`. `scale` is a
-    first guess of 1 / (the certified value); a good guess saves an LP."""
+    first guess of 1 / (the certified value); a good guess saves an LP. With `stop_below`, the
+    first certificate at or below that value is returned without further tightening."""
     t0 = time.time()
     P = P.tocsr()
     n = P.shape[0]
@@ -142,6 +143,8 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
         # Next pass: rescale so that the certified value is about 1.
         if g_cert <= 0 or abs(np.log10(max(g_cert * scale, 1e-300))) < 1:
             break
+        if stop_below is not None and g_cert <= stop_below:
+            break
         scale = 1.0 / g_cert
 
     if best is None:
@@ -157,14 +160,22 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
 def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
                   cost_name: str = "cost", lo: float = 0.01, hi: float = 3.0,
                   grid: int = 12, refine: int = 10, sweeps: int = 2,
-                  start: dict[str, float] | None = None, **kw):
+                  start: dict[str, float] | None = None, stop_below: float | None = None,
+                  **kw):
     """Certify with one extra exponential rate per queue in `tune`, chosen to minimise the
     certified bound (a grid in log theta, then golden-section refinement, one queue at a time).
 
     `make_basis(thetas: dict[queue, float]) -> Basis`. Every evaluation is a complete, sound
-    certificate, so the search can only improve the bound. Returns (certificate, thetas).
+    certificate, so the search can only improve the bound. With `stop_below` (a requirement
+    rather than an objective), the search ends at the first certificate at or below it.
+    Returns (certificate, thetas).
     """
     cache: dict[tuple, Certificate] = {}
+    if stop_below is not None:
+        kw["stop_below"] = stop_below
+
+    class _Enough(Exception):
+        pass
 
     def evaluate(th: dict[str, float]) -> Certificate:
         key = tuple(round(th[q], 6) for q in tune)
@@ -177,42 +188,49 @@ def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
                                          rounds=0, active_states=0, n_states=P.shape[0],
                                          fp_error=0.0, seconds=0.0, info={"error": str(e)})
             cache[key].info["thetas"] = {q: float(th[q]) for q in tune}
+            if stop_below is not None and cache[key].g <= stop_below:
+                raise _Enough(cache[key])
         return cache[key]
 
     def obj(cert: Certificate) -> float:
         return np.log(max(cert.g, 1e-300))
 
-    th = dict(start or {q: np.sqrt(lo * hi) for q in tune})
-    best = evaluate(th)
-    if 0 < best.g < np.inf:
-        kw["scale"] = 1.0 / best.g          # later evaluations start at the right scale
-    for _ in range(sweeps):
-        for q in tune:
-            xs = np.linspace(np.log(lo), np.log(hi), grid)
-            vals = []
-            for x in xs:
-                t = dict(th, **{q: float(np.exp(x))})
-                vals.append(obj(evaluate(t)))
-            i = int(np.argmin(vals))
-            a, b = xs[max(i - 1, 0)], xs[min(i + 1, grid - 1)]
-            gr = (np.sqrt(5) - 1) / 2
-            x1, x2 = b - gr * (b - a), a + gr * (b - a)
-            f1 = obj(evaluate(dict(th, **{q: float(np.exp(x1))})))
-            f2 = obj(evaluate(dict(th, **{q: float(np.exp(x2))})))
-            for _ in range(refine):
-                if f1 < f2:
-                    b, x2, f2 = x2, x1, f1
-                    x1 = b - gr * (b - a)
-                    f1 = obj(evaluate(dict(th, **{q: float(np.exp(x1))})))
-                else:
-                    a, x1, f1 = x1, x2, f2
-                    x2 = a + gr * (b - a)
-                    f2 = obj(evaluate(dict(th, **{q: float(np.exp(x2))})))
-            cands = {float(np.exp(xs[i])): vals[i], float(np.exp(x1)): f1, float(np.exp(x2)): f2}
-            tq = min(cands, key=cands.get)
-            th = dict(th, **{q: tq})
-            cert = evaluate(th)
-            if cert.g < best.g:
-                best = cert
+    try:
+        th = dict(start or {q: np.sqrt(lo * hi) for q in tune})
+        best = evaluate(th)
+        if 0 < best.g < np.inf:
+            kw["scale"] = 1.0 / best.g          # later evaluations start at the right scale
+        for _ in range(sweeps):
+            for q in tune:
+                xs = np.linspace(np.log(lo), np.log(hi), grid)
+                vals = []
+                for x in xs:
+                    t = dict(th, **{q: float(np.exp(x))})
+                    vals.append(obj(evaluate(t)))
+                i = int(np.argmin(vals))
+                a, b = xs[max(i - 1, 0)], xs[min(i + 1, grid - 1)]
+                gr = (np.sqrt(5) - 1) / 2
+                x1, x2 = b - gr * (b - a), a + gr * (b - a)
+                f1 = obj(evaluate(dict(th, **{q: float(np.exp(x1))})))
+                f2 = obj(evaluate(dict(th, **{q: float(np.exp(x2))})))
+                for _ in range(refine):
+                    if f1 < f2:
+                        b, x2, f2 = x2, x1, f1
+                        x1 = b - gr * (b - a)
+                        f1 = obj(evaluate(dict(th, **{q: float(np.exp(x1))})))
+                    else:
+                        a, x1, f1 = x1, x2, f2
+                        x2 = a + gr * (b - a)
+                        f2 = obj(evaluate(dict(th, **{q: float(np.exp(x2))})))
+                cands = {float(np.exp(xs[i])): vals[i], float(np.exp(x1)): f1,
+                         float(np.exp(x2)): f2}
+                tq = min(cands, key=cands.get)
+                th = dict(th, **{q: tq})
+                cert = evaluate(th)
+                if cert.g < best.g:
+                    best = cert
+    except _Enough as done:
+        best = done.args[0]
+        best.info = dict(best.info, stopped_at_requirement=True)
     best.info = dict(best.info, evaluations=len(cache))
     return best, dict(best.info["thetas"])

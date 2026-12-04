@@ -44,5 +44,5 @@ minimise = "tail0"
 [search]
 grid = 8                       # decay-rate search per cost: log grid, then golden section
 refine = 6
-support_thetas = [0.05, 0.3, 1.0]  # exponentials for the queue that is not the cost's target
+support_thetas = [0.05, 0.1, 0.3, 0.5, 1.0]  # exponentials for the other (non-target) queue
 workers = 4                    # candidates certified in parallel

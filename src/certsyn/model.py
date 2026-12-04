@@ -146,12 +146,17 @@ def load_jani(path: Path, consts: dict | None = None) -> Kernel:
 
 
 def build(src: str | Path, consts: dict | None = None, workdir: Path | None = None) -> Kernel:
-    """Compile a Buffy program with the given constants and build its kernel."""
+    """Compile a Buffy program with the given constants and build its kernel. The JANI file
+    is kept in `workdir` if one is given, else written to a temporary folder and removed."""
     src = Path(src)
     tmp = Path(workdir or tempfile.mkdtemp(prefix="certsyn-"))
     tmp.mkdir(parents=True, exist_ok=True)
     tag = "_".join(f"{k}{v}" for k, v in sorted((consts or {}).items())) or "base"
-    jani = compile_buffy(src, consts, tmp / f"{src.stem}_{tag}.jani")
-    k = load_jani(jani, consts)
+    try:
+        jani = compile_buffy(src, consts, tmp / f"{src.stem}_{tag}.jani")
+        k = load_jani(jani, consts)
+    finally:
+        if workdir is None:
+            shutil.rmtree(tmp, ignore_errors=True)
     k.name = src.stem
     return k

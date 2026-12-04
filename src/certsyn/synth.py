@@ -82,7 +82,9 @@ class Spec:
 
 
 def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
-                 grid: int = 8, refine: int = 6) -> Certificate:
+                 grid: int = 8, refine: int = 6, stop_below: float | None = None) -> Certificate:
+    """Certify one cost. With `stop_below` (in the cost's own units, after division by `per`),
+    the decay-rate search stops at the first certificate that meets it."""
     target = cost.target()
     split = cost.split(k)
     others = [q for q in spec.queues if q != target]
@@ -101,7 +103,8 @@ def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
 
     start = {target: theta_start} if theta_start else None
     cert, _th = certify_tuned(k.P, cost.vector(k), make_basis, [target], cost.name,
-                              grid=grid, refine=refine, sweeps=1, start=start)
+                              grid=grid, refine=refine, sweeps=1, start=start,
+                              stop_below=None if stop_below is None else stop_below * cost.per)
     if cost.per != 1.0:
         cert.g = cert.g / cost.per
         cert.info = dict(cert.info, divided_by=cost.per)
@@ -112,7 +115,11 @@ def evaluate(spec: Spec, consts: dict, workdir: Path | None = None,
              grid: int = 8, refine: int = 6, log=print) -> dict:
     t0 = time.time()
     k = build(spec.program, consts, workdir)
-    certs = {c.name: certify_cost(k, spec, c, grid=grid, refine=refine) for c in spec.costs}
+    # A requirement only needs a certificate below its bound; only the objective is tightened.
+    certs = {c.name: certify_cost(k, spec, c, grid=grid, refine=refine,
+                                  stop_below=None if c.name == spec.minimise
+                                  else spec.require.get(c.name))
+             for c in spec.costs}
     ok = all(certs[n].g <= bound for n, bound in spec.require.items())
     obj = certs[spec.minimise].g if spec.minimise else 0.0
     row = {"holes": dict(consts), "states": k.n, "feasible": ok, "objective": obj,

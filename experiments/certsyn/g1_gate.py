@@ -48,7 +48,7 @@ def tail_rows(k, pi, sims, queue, others, modes, thetas, support, log):
     bs = [b for b, v in exact.items() if LO <= v <= HI]
     if not bs:
         return []
-    bs = sorted(set(bs[::max(1, len(bs) // 12)] + [bs[-1]]))   # at most about 13 thresholds
+    bs = sorted(set(bs[::max(1, len(bs) // 9)] + [bs[-1]]))    # at most about 10 thresholds
     b_mid = bs[len(bs) // 2]
 
     def make_basis(th, b):
@@ -188,8 +188,9 @@ def write_markdown(report, path, args):
     def fmt(x):
         return "n/a" if x is None or (isinstance(x, float) and np.isnan(x)) else f"{x:.3g}"
 
+    opts = [o for o, on in (("--quick", args.quick), ("--no-sim", args.no_sim)) if on]
     out = ["# Gate G1: certified tails against exact and simulated values", "",
-           f"Run with{' --quick' if args.quick else ''}{' --no-sim' if args.no_sim else ''}. "
+           f"Options: {' '.join(opts) or 'none'}. "
            "Certified = sound upper bound from a certsyn certificate. Exact = stationary "
            "distribution by sparse solve. Simulated = batch means (± one standard error).", ""]
     g = report["gate"]
@@ -207,7 +208,8 @@ def write_markdown(report, path, args):
             for e in sorted(m["synthesis"]["evaluations"], key=lambda e: e["holes"]["P"]):
                 out.append(f"| {e['holes']['P']} | {e['feasible']} | " +
                            " | ".join(fmt(v) for v in e["certified"].values()) + " |")
-            out.append("")
+            out += ["", "Costs with a requirement are certified only until they meet it, so their "
+                    "columns are upper bounds, not the tightest certificate.", ""]
         has_k = any("kingman" in r for r in m["rows"])
         hdr = "| cost | certified | exact | simulated | certified/exact |"
         sep = "|---|---|---|---|---|"

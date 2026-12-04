@@ -8,7 +8,14 @@ It is the first milestone of the proposal *Certificate-Carrying Synthesis of Que
 template certificates tight enough (within about 5x of the true tail at 1e-3 to 1e-6)?
 
 Design notes and sources: [`docs/notes/certsyn-literature.md`](../../docs/notes/certsyn-literature.md).
-Results of the gate: [`results/g1_gate.md`](results/g1_gate.md).
+
+**G1 passes** ([`results/g1_gate.md`](results/g1_gate.md)): every certified stationary tail and
+loss rate whose true value lies in [1e-6, 1e-3] is within 1.65x of it (30 values, two models).
+On the two-flow scheduler, synthesis picks P = 0.75, the best grid value under the exact
+model; P = 0.8 truly breaks flow 1's loss requirement. The single queue's tail is exactly
+geometric, so Kingman's bound is exact there too; the scheduler, whose service depends on the
+other queue's state, is the case Kingman-type bounds do not cover. The full run takes about
+80 minutes on a laptop (4 worker processes), most of it tightening the objective's certificate.
 
 ## How it works
 
@@ -30,7 +37,8 @@ Results of the gate: [`results/g1_gate.md`](results/g1_gate.md).
    golden section); every candidate is a sound certificate, so the search only tightens.
 4. **Synthesis** (`src/certsyn/synth.py`). Coordinate search over the holes; a candidate is
    accepted only if its certificates meet the specification's requirements, and the objective
-   is the certified value of a cost. The candidates of one coordinate are certified in
+   is the certified value of a cost. A required cost is certified only until it meets its bound;
+   the objective is tightened fully. The candidates of one coordinate are certified in
    parallel (`workers` in the spec).
 
 ## Running it
@@ -60,5 +68,6 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 
 - The verifier enumerates the module's reachable states (thousands here). The region-based
   symbolic check, parametric capacities and composition of module contracts are not built.
-- Holes are compile-time constants searched on a grid, one coordinate at a time.
+- Holes are compile-time constants searched on a grid, one coordinate at a time. Infeasible
+  candidates still have their objective tightened, which is most of the search time.
 - Certificates bound stationary (long-run) quantities of one module, not delays per packet.
