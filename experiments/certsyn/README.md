@@ -8,6 +8,8 @@ It is the first milestone of the proposal *Certificate-Carrying Synthesis of Que
 template certificates tight enough (within about 5x of the true tail at 1e-3 to 1e-6)?
 
 Design notes and sources: [`docs/notes/certsyn-literature.md`](../../docs/notes/certsyn-literature.md).
+How templates, the LP, the checker and the searches work, with figures and code:
+[`docs/notes/certsyn-template-synthesis.md`](../../docs/notes/certsyn-template-synthesis.md).
 
 **G1 passes** ([`results/g1_gate.md`](results/g1_gate.md)): every certified stationary tail and
 loss rate whose true value lies in [1e-6, 1e-3] is within 1.65x of it (30 values, two models).
@@ -56,6 +58,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/g1_gate.py            # full gate run (slow: simulation)
 .venv/bin/python experiments/certsyn/g1_gate.py --quick    # coarse
 .venv/bin/python tests/test_certsyn.py                     # unit tests
+.venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
 
 ## Models
