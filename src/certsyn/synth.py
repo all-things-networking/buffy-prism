@@ -82,9 +82,11 @@ class Spec:
 
 
 def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
-                 grid: int = 8, refine: int = 6, stop_below: float | None = None) -> Certificate:
+                 grid: int = 8, refine: int = 6, stop_below: float | None = None,
+                 give_up_above: float | None = None) -> Certificate:
     """Certify one cost. With `stop_below` (in the cost's own units, after division by `per`),
-    the decay-rate search stops at the first certificate that meets it."""
+    the decay-rate search stops at the first certificate that meets it; with `give_up_above`,
+    when the coarse grid's best certificate is still above that value."""
     target = cost.target()
     split = cost.split(k)
     others = [q for q in spec.queues if q != target]
@@ -104,7 +106,9 @@ def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
     start = {target: theta_start} if theta_start else None
     cert, _th = certify_tuned(k.P, cost.vector(k), make_basis, [target], cost.name,
                               grid=grid, refine=refine, sweeps=1, start=start,
-                              stop_below=None if stop_below is None else stop_below * cost.per)
+                              stop_below=None if stop_below is None else stop_below * cost.per,
+                              give_up_above=None if give_up_above is None
+                              else give_up_above * cost.per)
     if cost.per != 1.0:
         cert.g = cert.g / cost.per
         cert.info = dict(cert.info, divided_by=cost.per)
@@ -115,15 +119,29 @@ def evaluate(spec: Spec, consts: dict, workdir: Path | None = None,
              grid: int = 8, refine: int = 6, log=print) -> dict:
     t0 = time.time()
     k = build(spec.program, consts, workdir)
-    # A requirement only needs a certificate below its bound; only the objective is tightened.
-    certs = {c.name: certify_cost(k, spec, c, grid=grid, refine=refine,
-                                  stop_below=None if c.name == spec.minimise
-                                  else spec.require.get(c.name))
-             for c in spec.costs}
-    ok = all(certs[n].g <= bound for n, bound in spec.require.items())
-    obj = certs[spec.minimise].g if spec.minimise else 0.0
+    give_up = float(spec.search.get("give_up", 2.0))
+    certs: dict[str, Certificate] = {}
+    # Requirements first, each certified only until it meets its bound. The first one that
+    # cannot be met rules the candidate out, and nothing else is certified for it: the
+    # objective is tightened only on candidates that meet every requirement.
+    ok = True
+    for c in spec.costs:
+        if c.name in spec.require and c.name != spec.minimise:
+            bound = spec.require[c.name]
+            certs[c.name] = certify_cost(k, spec, c, grid=grid, refine=refine,
+                                         stop_below=bound, give_up_above=give_up * bound)
+            if certs[c.name].g > bound:
+                ok = False
+                break
+    if ok:
+        for c in spec.costs:
+            if c.name not in certs:
+                certs[c.name] = certify_cost(k, spec, c, grid=grid, refine=refine)
+        ok = all(certs[n].g <= bound for n, bound in spec.require.items())
+    obj = certs[spec.minimise].g if ok and spec.minimise else (0.0 if ok else float("inf"))
     row = {"holes": dict(consts), "states": k.n, "feasible": ok, "objective": obj,
-           "certified": {n: c.g for n, c in certs.items()},
+           "certified": {c.name: certs[c.name].g if c.name in certs else None
+                         for c in spec.costs},
            "thetas": {n: c.info.get("thetas") for n, c in certs.items()},
            "seconds": round(time.time() - t0, 1)}
     log(json.dumps(row))
@@ -167,15 +185,17 @@ def synthesise(spec: Spec, workdir: Path | None = None, log=print,
     def run(consts):
         return run_all([consts])[0]
 
+    def violation(row):
+        return max((row["certified"][n] / m for n, m in spec.require.items()
+                    if row["certified"].get(n) is not None), default=0.0)
+
     def better(a, b):
         if a["feasible"] != b["feasible"]:
             return a["feasible"]
         if a["feasible"]:
             return a["objective"] < b["objective"]
-        # Infeasible: prefer the smallest worst violation ratio.
-        va = max(a["certified"][n] / m for n, m in spec.require.items()) if spec.require else 0
-        vb = max(b["certified"][n] / m for n, m in spec.require.items()) if spec.require else 0
-        return va < vb
+        # Infeasible: prefer the smallest worst violation ratio among the certified costs.
+        return violation(a) < violation(b)
 
     best = run(current)
     for _ in range(sweeps):

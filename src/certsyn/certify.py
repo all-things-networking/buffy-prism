@@ -161,13 +161,15 @@ def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
                   cost_name: str = "cost", lo: float = 0.01, hi: float = 3.0,
                   grid: int = 12, refine: int = 10, sweeps: int = 2,
                   start: dict[str, float] | None = None, stop_below: float | None = None,
-                  **kw):
+                  give_up_above: float | None = None, **kw):
     """Certify with one extra exponential rate per queue in `tune`, chosen to minimise the
     certified bound (a grid in log theta, then golden-section refinement, one queue at a time).
 
     `make_basis(thetas: dict[queue, float]) -> Basis`. Every evaluation is a complete, sound
     certificate, so the search can only improve the bound. With `stop_below` (a requirement
-    rather than an objective), the search ends at the first certificate at or below it.
+    rather than an objective), the search ends at the first certificate at or below it. With
+    `give_up_above`, it also ends when the best certificate of the coarse grid is still above
+    that value (the requirement is out of reach; refining would not bring it down that far).
     Returns (certificate, thetas).
     """
     cache: dict[tuple, Certificate] = {}
@@ -208,6 +210,8 @@ def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
                     t = dict(th, **{q: float(np.exp(x))})
                     vals.append(obj(evaluate(t)))
                 i = int(np.argmin(vals))
+                if give_up_above is not None and np.exp(vals[i]) > give_up_above:
+                    raise _Enough(evaluate(dict(th, **{q: float(np.exp(xs[i]))})))
                 a, b = xs[max(i - 1, 0)], xs[min(i + 1, grid - 1)]
                 gr = (np.sqrt(5) - 1) / 2
                 x1, x2 = b - gr * (b - a), a + gr * (b - a)
@@ -231,6 +235,6 @@ def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
                     best = cert
     except _Enough as done:
         best = done.args[0]
-        best.info = dict(best.info, stopped_at_requirement=True)
+        best.info = dict(best.info, stopped_early=True)
     best.info = dict(best.info, evaluations=len(cache))
     return best, dict(best.info["thetas"])

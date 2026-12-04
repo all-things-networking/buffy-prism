@@ -84,8 +84,8 @@ adds the worst ones (cutting planes, i.e. the counterexample-guided learner-veri
 Ravanbakhsh & Sankaranarayanan 2019 and Chatterjee et al. TACAS 2023). Soundness does not depend
 on the LP solver: the certified value is *defined* as the verifier's maximum, plus a floating-point
 error term. Holes in the program (Buffy constants) are searched outside the LP, one coordinate
-at a time. A required cost is certified only until its bound is met; only the objective is
-tightened. On the models here (up to a few thousand states) the LP over every state with the
+at a time. A required cost is certified only until its bound is met, a candidate that fails a
+requirement is certified no further, and only the objective is tightened. On the models here (up to a few thousand states) the LP over every state with the
 dual simplex is faster than the cutting-plane loop, which starts from a random subset and needs
 many rounds; the loop is used above 20,000 states.
 

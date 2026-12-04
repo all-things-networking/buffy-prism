@@ -14,8 +14,9 @@ loss rate whose true value lies in [1e-6, 1e-3] is within 1.65x of it (30 values
 On the two-flow scheduler, synthesis picks P = 0.75, the best grid value under the exact
 model; P = 0.8 truly breaks flow 1's loss requirement. The single queue's tail is exactly
 geometric, so Kingman's bound is exact there too; the scheduler, whose service depends on the
-other queue's state, is the case Kingman-type bounds do not cover. The full run takes about
-80 minutes on a laptop (4 worker processes), most of it tightening the objective's certificate.
+other queue's state, is the case Kingman-type bounds do not cover. The committed results come
+from a run that tightened every candidate's objective (about 80 minutes on a laptop, 4 worker
+processes); the current search skips candidates ruled out by a requirement and is not yet timed.
 
 ## How it works
 
@@ -37,9 +38,11 @@ other queue's state, is the case Kingman-type bounds do not cover. The full run 
    golden section); every candidate is a sound certificate, so the search only tightens.
 4. **Synthesis** (`src/certsyn/synth.py`). Coordinate search over the holes; a candidate is
    accepted only if its certificates meet the specification's requirements, and the objective
-   is the certified value of a cost. A required cost is certified only until it meets its bound;
-   the objective is tightened fully. The candidates of one coordinate are certified in
-   parallel (`workers` in the spec).
+   is the certified value of a cost. Requirements are certified first, each only until it
+   meets its bound; the first one that cannot be met (its coarse decay-rate grid stays above
+   `give_up` times the bound) rules the candidate out, and nothing else is certified for it.
+   The objective is tightened fully, on candidates that meet every requirement. The
+   candidates of one coordinate are certified in parallel (`workers` in the spec).
 
 ## Running it
 
@@ -68,6 +71,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 
 - The verifier enumerates the module's reachable states (thousands here). The region-based
   symbolic check, parametric capacities and composition of module contracts are not built.
-- Holes are compile-time constants searched on a grid, one coordinate at a time. Infeasible
-  candidates still have their objective tightened, which is most of the search time.
+- Holes are compile-time constants searched on a grid, one coordinate at a time. Giving up on
+  a requirement after the coarse grid is a heuristic: it can reject a candidate whose
+  certificate refinement would have accepted, never accept a wrong one.
 - Certificates bound stationary (long-run) quantities of one module, not delays per packet.

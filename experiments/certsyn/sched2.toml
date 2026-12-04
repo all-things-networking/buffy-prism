@@ -46,3 +46,4 @@ grid = 8                       # decay-rate search per cost: log grid, then gold
 refine = 6
 support_thetas = [0.05, 0.1, 0.3, 0.5, 1.0]  # exponentials for the other (non-target) queue
 workers = 4                    # candidates certified in parallel
+give_up = 2.0                  # a requirement is out of reach if the coarse grid stays above 2x it
