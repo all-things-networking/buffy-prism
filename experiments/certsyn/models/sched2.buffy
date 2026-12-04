@@ -1,0 +1,29 @@
+// Two flows share one link (one packet per time step). The scheduler sees only which queues
+// are non-empty (no lengths, so MaxWeight is not available). When both are backlogged it serves
+// flow 0 with probability P: P is the hole that certsyn synthesises.
+// Flow 0 is bursty (an ON/OFF phase with mean ON period 5 steps, mean 0.5 packets per step);
+// flow 1 is Bernoulli(0.35). Total load 0.85.
+
+const B = 40;
+const P = 0.5;
+
+sched(buffer ib0, buffer ib1, buffer ob) {
+    local int c;
+    c ~ bernoulli(P);
+    if (backlog-p(ib0) > 0 && (backlog-p(ib1) == 0 || c == 1)) {
+        move-p(ib0, ob, 1);
+    } else {
+        move-p(ib1, ob, 1);
+    }
+}
+
+network {
+    capacity sched.ib0 = B;
+    capacity sched.ib1 = B;
+    phase on = 0 ~ on == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic sched.ib0 ~ on == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic sched.ib1 ~ bernoulli(0.35);
+}
+
+reward drops0: drops-p(sched.ib0);
+reward drops1: drops-p(sched.ib1);

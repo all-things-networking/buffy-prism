@@ -1,0 +1,48 @@
+# certsyn specification for models/sched2.buffy.
+# Find the probability P of serving the bursty flow 0 when both flows are backlogged, such that
+# both flows certifiably lose at most 1 packet in 100,000, and flow 0's backlog tail
+# P(q0 >= 20) (a latency proxy for the bursty flow) is as small as possible.
+
+program = "models/sched2.buffy"
+
+[holes]
+P = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
+
+[template]
+queues = ["sched_ib0", "sched_ib1"]
+modes = ["on"]
+thetas = [0.05, 0.3, 1.0]
+
+[[cost]]
+name = "loss0"
+reward = "drops0"
+queue = "sched_ib0"
+per = 0.5            # flow 0's mean arrival rate: drops per arriving packet
+
+[[cost]]
+name = "loss1"
+reward = "drops1"
+queue = "sched_ib1"
+per = 0.35
+
+[[cost]]
+name = "tail0"
+tail = "sched_ib0"
+at = 20
+
+[[require]]
+cost = "loss0"
+max = 1e-5
+
+[[require]]
+cost = "loss1"
+max = 1e-5
+
+[objective]
+minimise = "tail0"
+
+[search]
+grid = 8                       # decay-rate search per cost: log grid, then golden section
+refine = 6
+support_thetas = [0.05, 0.3, 1.0]  # exponentials for the queue that is not the cost's target
+workers = 4                    # candidates certified in parallel

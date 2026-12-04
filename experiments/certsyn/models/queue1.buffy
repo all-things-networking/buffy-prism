@@ -1,0 +1,17 @@
+// One FIFO queue served at one packet per time step, with batch arrivals (mean 0.8 per step).
+// The single-queue sanity check for certsyn: its exact tail is known in closed form up to
+// the boundary, and Kingman's martingale bound applies.
+
+const B = 60;
+
+q(buffer ib, buffer ob) {
+    move-p(ib, ob, 1);
+}
+
+network {
+    capacity q.ib = B;
+    traffic q.ib ~ {0: 0.45, 1: 0.30, 2: 0.25};
+}
+
+reward drops: drops-p(q.ib);
+reward arrivals: arrivals-p(q.ib);
