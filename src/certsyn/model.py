@@ -160,3 +160,31 @@ def build(src: str | Path, consts: dict | None = None, workdir: Path | None = No
             shutil.rmtree(tmp, ignore_errors=True)
     k.name = src.stem
     return k
+
+
+def lump(k: Kernel, drop: list[str], tol: float = 1e-12) -> tuple[Kernel, np.ndarray]:
+    """Merge states that differ only in the variables `drop`, when the future does not depend
+    on them: every state of a class must have the same probability of moving into each class,
+    and the same expected rewards. Checked, not assumed; raises if a class disagrees by more
+    than `tol`. Returns the lumped kernel and each original state's class, so a certificate F
+    of the lumped chain lifts to F[cls] on the original one (and can be checked there)."""
+    keep = [v for v in k.vars if v not in drop]
+    key = np.stack([k.vars[v] for v in keep], axis=1)
+    uniq, cls = np.unique(key, axis=0, return_inverse=True)
+    cls = cls.ravel()
+    m = len(uniq)
+    A = sp.csr_matrix((np.ones(k.n), (np.arange(k.n), cls)), shape=(k.n, m))
+    PA = (k.P @ A).tocsr()
+    rep = np.zeros(m, dtype=np.int64)
+    rep[cls[::-1]] = np.arange(k.n)[::-1]        # first state of each class
+    dev = abs(PA - PA[rep[cls]]).max() if k.n else 0.0
+    rdev = max((float(np.abs(r - r[rep[cls]]).max()) for r in k.rewards.values()), default=0.0)
+    if dev > tol or rdev > tol * max(1.0, max(float(np.abs(r).max()) for r in k.rewards.values())):
+        raise ValueError(f"not lumpable over {drop}: transition deviation {dev:.3g}, "
+                         f"reward deviation {rdev:.3g}")
+    P = PA[rep].tocsr()
+    lk = Kernel(name=k.name, P=P, vars={v: k.vars[v][rep] for v in keep},
+                ranges={v: r for v, r in k.ranges.items() if v in keep},
+                rewards={r: v[rep] for r, v in k.rewards.items()},
+                initial=int(cls[k.initial]), consts=dict(k.consts))
+    return lk, cls

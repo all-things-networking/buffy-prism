@@ -77,6 +77,42 @@ under 2x.
 The basis is orthonormalised (SVD) before the LP, since exponentials on a theta grid are nearly
 collinear.
 
+**Coordinates from the program's guards, and where products of exponentials stop working.**
+On the shared-buffer switch (`models/dt3.buffy`), a port's loss is decided by its admission
+guard, which under Dynamic Thresholds (Choudhury & Hahne, IEEE/ACM ToN 1998) compares
+u_i = AD q_i + AN S with AN M (S the total occupancy). An exponential template on (u_i, S)
+(target u_i, split where the guard starts rejecting; S as support) is cheap and tight for
+alpha <= 1: at M = 18 (1,980 states) it certifies the bursty port's loss within 1.33x in
+12 s, where the three queues as coordinates give 1.08x in 93 s; at M = 30 (7,264 states)
+1.3-2.1x in about 70 s per cost. For alpha >= 2 it fails: 4.2x at M = 21 and 11x at M = 30
+with alpha = 4, and adding decreasing exponentials or other second coordinates does not help.
+
+The exact relative value function h says why. With the two phases, (u_i, S) explains 99.4%
+of h's stationary variance for the bursty port (98.5% for the steady port with its own u_i),
+yet even an *arbitrary* function of (u_i, S, phases) certifies only within 3-3.8x: the
+certificate is a worst case over states, and the few states where the split of S between the
+other two ports matters decide it. Under strong sharing the ports are coupled through the
+free buffer, and the certificate needs all three queues.
+
+**Grid templates.** certsyn therefore also offers piecewise-linear certificates:
+tensor-product hat functions on a grid over chosen coordinates, one copy per phase value
+(`kind = "grid"` in the spec). The functions are local, so the LP is sparse and has no
+rates to tune: one LP per bound. On the switch with alpha = 4 at M = 21 (6,936 states), a
+grid over the three queues with knot spacing 2 (1 for the port whose loss is certified;
+2,368 terms) certifies 1.40x above and 1.5x below the exact loss, in about 11 s per LP;
+spacing 3 gives 4.9x, spacing 2 everywhere 2.6x. The price is size: the number of terms is
+a fixed fraction of the states (about a third here), so these certificates are not compact
+and the LP grows quickly; at 18,000 states one bound took more than ten minutes. Compact
+certificates for strongly coupled shared state remain open; the composition of per-port
+contracts through the shared free buffer is the natural next step.
+
+**Lower bounds.** The same inequality read the other way, E_pi[c] >= min_s (c + PF - F)(s),
+gives lower-bound certificates; certsyn computes them as cmax minus an upper bound of
+cmax - c. A lower bound above a requirement *proves* the candidate violates it, so a search
+can rule out a candidate for certain rather than for want of a certificate. On the birth-death
+test chain the tuned lower bound matches the exact tail; on the switch at M = 24 the lower and
+upper certificates bracket the exact loss rates within 1.5-1.8x on each side.
+
 ## 3. Search: learner and verifier
 
 The LP can be solved on a subset of states; the verifier evaluates c + PF - F on every state and
@@ -88,6 +124,20 @@ at a time. A required cost is certified only until its bound is met, a candidate
 requirement is certified no further, and only the objective is tightened. On the models here (up to a few thousand states) the LP over every state with the
 dual simplex is faster than the cutting-plane loop, which starts from a random subset and needs
 many rounds; the loop is used above 20,000 states.
+
+**Lumping.** Buffy rewards count tail drops only where packets arrive, so the switch keeps a
+rejected packet in its ingress buffer for one step, where the loss reward reads it, and then
+discards it. The future does not read those packets: certsyn merges states that differ only
+in such variables (`[lump]` in the spec) after checking exact lumpability (every state of a
+class has the same probability of entering each class and the same rewards; it refuses
+otherwise). A certificate F of the lumped chain lifts to F[class] on the program's own chain
+with the same value. On the switch this removes 25-45% of the states.
+
+**Sizing search.** When the objective is a hole (a buffer size), the search walks each
+*variant* (an assignment of the other holes: a policy and its parameters) through the sized
+hole's values in increasing order and stops at the first whose requirements are certified.
+Candidates that fail are passed to the lower-bound check, so the result for a variant reads
+"certified sufficient at M, proved insufficient up to M'". Variants are walked in parallel.
 
 ## 4. What the prototype does not do yet
 

@@ -1,0 +1,102 @@
+# certsyn specification for models/dt3.buffy: buffer sizing for a three-port shared-buffer
+# switch. Find, for each admission policy, the smallest shared buffer M (in packets) for which
+# both well-behaved ports (1: bursty, 2: steady) certifiably lose at most 2% of their packets
+# while port 0 receives incast bursts at twice its link rate; the best policy is the one that
+# needs the least buffer. Smaller buffers are ruled out by lower-bound certificates where
+# they can be.
+
+program = "models/dt3.buffy"
+
+[holes]
+M = [12, 15, 18, 21, 24, 27, 30]
+
+# The policies compared: Dynamic Thresholds at five values of alpha, static partitioning and
+# complete sharing.
+[[variant]]
+name = "DT alpha=1/4"
+POLICY = 0
+AN = 1
+AD = 4
+
+[[variant]]
+name = "DT alpha=1/2"
+POLICY = 0
+AN = 1
+AD = 2
+
+[[variant]]
+name = "DT alpha=1"
+POLICY = 0
+AN = 1
+AD = 1
+
+[[variant]]
+name = "DT alpha=2"
+POLICY = 0
+AN = 2
+AD = 1
+
+[[variant]]
+name = "DT alpha=4"
+POLICY = 0
+AN = 4
+AD = 1
+
+[[variant]]
+name = "static partitioning"
+POLICY = 1
+AN = 1
+AD = 1
+
+[[variant]]
+name = "complete sharing"
+POLICY = 2
+AN = 1
+AD = 1
+
+[lump]
+prefixes = ["sw_in_"]          # this step's rejected packets: the future does not read them
+
+[template]
+# Piecewise-linear certificates on a grid over the three queues (knot spacing 2; the port
+# whose loss is certified gets spacing 1), one copy per phase pair. Exponential templates on
+# the admission guard's coordinates are tight for alpha <= 1 but 4-11x loose for alpha >= 2,
+# where the ports' queues are strongly coupled (docs/notes/certsyn-literature.md).
+kind = "grid"
+grid = ["sw_q_0", "sw_q_1", "sw_q_2"]
+grid_step = 2
+modes = ["on0", "on1"]
+
+[[cost]]
+name = "loss0"
+reward = "lost0"
+fine = "sw_q_0"
+per = 0.41666666666666667      # port 0's arrival rate: losses per arriving packet
+
+[[cost]]
+name = "loss1"
+reward = "lost1"
+fine = "sw_q_1"
+per = 0.63333333333333333
+
+[[cost]]
+name = "loss2"
+reward = "lost2"
+fine = "sw_q_2"
+per = 0.8
+
+[[require]]
+cost = "loss1"
+max = 2e-2
+
+[[require]]
+cost = "loss2"
+max = 2e-2
+
+[objective]
+minimise = "M"
+
+[search]
+prove_violations = true
+max_states = 12000             # lumped states; larger candidates are reported, not certified
+workers = 4

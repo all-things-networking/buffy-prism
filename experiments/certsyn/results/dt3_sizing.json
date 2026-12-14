@@ -1,0 +1,2721 @@
+{
+ "spec": {
+  "require": {
+   "loss1": 0.02,
+   "loss2": 0.02
+  },
+  "sizes": [
+   12,
+   15,
+   18,
+   21,
+   24,
+   27,
+   30
+  ]
+ },
+ "synth_seconds": 954.884773015976,
+ "best": {
+  "holes": {
+   "POLICY": 0,
+   "AN": 4,
+   "AD": 1,
+   "M": 21
+  },
+  "states": 6936,
+  "feasible": true,
+  "objective": 21.0,
+  "status": "feasible",
+  "certified": {
+   "loss0": 0.1184747782099406,
+   "loss1": 0.011325787530164728,
+   "loss2": 0.015119354286384354
+  },
+  "lower": {},
+  "thetas": {
+   "loss1": null,
+   "loss2": null,
+   "loss0": null
+  },
+  "seconds": 64.3,
+  "variant": "DT alpha=4"
+ },
+ "variants": {
+  "DT alpha=1/4": {
+   "smallest": null,
+   "proved_violating_up_to": 30,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 12
+     },
+     "states": 176,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.14122947821528506,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.13402782217987608
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.4,
+     "variant": "DT alpha=1/4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 15
+     },
+     "states": 244,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.12360607485638345,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.12347218757756147
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.3,
+     "variant": "DT alpha=1/4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 18
+     },
+     "states": 384,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.09806657470656187,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.09339429381719348
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.5,
+     "variant": "DT alpha=1/4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 21
+     },
+     "states": 512,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.08864062730050938,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.07856987872338905
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.6,
+     "variant": "DT alpha=1/4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 24
+     },
+     "states": 700,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.07037542133468001,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.06706677533948625
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.8,
+     "variant": "DT alpha=1/4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 27
+     },
+     "states": 912,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.06242293904925747,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.05066745130197278
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.0,
+     "variant": "DT alpha=1/4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 4,
+      "M": 30
+     },
+     "states": 1144,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.05077355448219778,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.04847552776327389
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.3,
+     "variant": "DT alpha=1/4"
+    }
+   ],
+   "exact_smallest": null,
+   "exact_checked_up_to": 30
+  },
+  "DT alpha=1/2": {
+   "smallest": null,
+   "proved_violating_up_to": 27,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 12
+     },
+     "states": 372,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.09806856751250019,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.09336226451024646
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.6,
+     "variant": "DT alpha=1/2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 15
+     },
+     "states": 620,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.07893739056807295,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.0676186829887095
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.7,
+     "variant": "DT alpha=1/2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 18
+     },
+     "states": 936,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.06049213074358467,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.050756498610451985
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.1,
+     "variant": "DT alpha=1/2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 21
+     },
+     "states": 1336,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.04541535524445486,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.038278660189650565
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.6,
+     "variant": "DT alpha=1/2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 24
+     },
+     "states": 1852,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.03568179662043304,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.028442086170082165
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 2.4,
+     "variant": "DT alpha=1/2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 27
+     },
+     "states": 2476,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.02780056392072933,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.02115610624601416
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 3.8,
+     "variant": "DT alpha=1/2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 2,
+      "M": 30
+     },
+     "states": 3220,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "undecided",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.022054010466284545,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.016217408530840277
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 5.9,
+     "variant": "DT alpha=1/2"
+    }
+   ],
+   "exact_smallest": 30,
+   "exact_checked_up_to": 30
+  },
+  "DT alpha=1": {
+   "smallest": 24,
+   "proved_violating_up_to": 18,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 1,
+      "M": 12
+     },
+     "states": 744,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.06781354968491586,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.05446220145048382
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.0,
+     "variant": "DT alpha=1"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 1,
+      "M": 15
+     },
+     "states": 1292,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.048426019917177515,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.036692840158284626
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.6,
+     "variant": "DT alpha=1"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 1,
+      "M": 18
+     },
+     "states": 1980,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.0342284098222392,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.024286500997292806
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 2.8,
+     "variant": "DT alpha=1"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 1,
+      "M": 21
+     },
+     "states": 2948,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "undecided",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.024256300385831455,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.016286392175340832
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 5.1,
+     "variant": "DT alpha=1"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 1,
+      "AD": 1,
+      "M": 24
+     },
+     "states": 4084,
+     "feasible": true,
+     "objective": 24.0,
+     "status": "feasible",
+     "certified": {
+      "loss0": 0.1672198201390804,
+      "loss1": 0.0173113822322081,
+      "loss2": 0.008024683651298832
+     },
+     "lower": {},
+     "thetas": {
+      "loss1": null,
+      "loss2": null,
+      "loss0": null
+     },
+     "seconds": 18.4,
+     "variant": "DT alpha=1"
+    }
+   ],
+   "exact_smallest": 24,
+   "exact_checked_up_to": 24
+  },
+  "DT alpha=2": {
+   "smallest": 21,
+   "proved_violating_up_to": 15,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 2,
+      "AD": 1,
+      "M": 12
+     },
+     "states": 1248,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.04895341411543407,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.035930347577650096
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.7,
+     "variant": "DT alpha=2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 2,
+      "AD": 1,
+      "M": 15
+     },
+     "states": 2164,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.033108254693712806,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.020727163313208837
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 3.1,
+     "variant": "DT alpha=2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 2,
+      "AD": 1,
+      "M": 18
+     },
+     "states": 3452,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "undecided",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.021693448480437163,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.013590789544601328
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 6.7,
+     "variant": "DT alpha=2"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 2,
+      "AD": 1,
+      "M": 21
+     },
+     "states": 5136,
+     "feasible": true,
+     "objective": 21.0,
+     "status": "feasible",
+     "certified": {
+      "loss0": 0.1477127649459487,
+      "loss1": 0.015284956330953992,
+      "loss2": 0.009646706013693176
+     },
+     "lower": {},
+     "thetas": {
+      "loss1": null,
+      "loss2": null,
+      "loss0": null
+     },
+     "seconds": 32.1,
+     "variant": "DT alpha=2"
+    }
+   ],
+   "exact_smallest": 18,
+   "exact_checked_up_to": 18
+  },
+  "DT alpha=4": {
+   "smallest": 21,
+   "proved_violating_up_to": 12,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 4,
+      "AD": 1,
+      "M": 12
+     },
+     "states": 1660,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.040701362478449694,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.028966911576843113
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 2.2,
+     "variant": "DT alpha=4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 4,
+      "AD": 1,
+      "M": 15
+     },
+     "states": 2880,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "undecided",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.027907417704791725,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.016971987541085642
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 5.4,
+     "variant": "DT alpha=4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 4,
+      "AD": 1,
+      "M": 18
+     },
+     "states": 4696,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "undecided",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.018883641435973465,
+      "loss2": 0.025454914398186475
+     },
+     "lower": {
+      "loss2": 0.012085947115527407
+     },
+     "thetas": {
+      "loss1": null,
+      "loss2": null
+     },
+     "seconds": 21.2,
+     "variant": "DT alpha=4"
+    },
+    {
+     "holes": {
+      "POLICY": 0,
+      "AN": 4,
+      "AD": 1,
+      "M": 21
+     },
+     "states": 6936,
+     "feasible": true,
+     "objective": 21.0,
+     "status": "feasible",
+     "certified": {
+      "loss0": 0.1184747782099406,
+      "loss1": 0.011325787530164728,
+      "loss2": 0.015119354286384354
+     },
+     "lower": {},
+     "thetas": {
+      "loss1": null,
+      "loss2": null,
+      "loss0": null
+     },
+     "seconds": 64.3,
+     "variant": "DT alpha=4"
+    }
+   ],
+   "exact_smallest": 18,
+   "exact_checked_up_to": 18
+  },
+  "static partitioning": {
+   "smallest": 27,
+   "proved_violating_up_to": 24,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 1,
+      "AN": 1,
+      "AD": 1,
+      "M": 12
+     },
+     "states": 500,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.08791664200634892,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.08791664199120895
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.3,
+     "variant": "static partitioning"
+    },
+    {
+     "holes": {
+      "POLICY": 1,
+      "AN": 1,
+      "AD": 1,
+      "M": 15
+     },
+     "states": 864,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.0635257881927639,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.06352578818886778
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.6,
+     "variant": "static partitioning"
+    },
+    {
+     "holes": {
+      "POLICY": 1,
+      "AN": 1,
+      "AD": 1,
+      "M": 18
+     },
+     "states": 1372,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.0463722758869858,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.04637227569576957
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 0.9,
+     "variant": "static partitioning"
+    },
+    {
+     "holes": {
+      "POLICY": 1,
+      "AN": 1,
+      "AD": 1,
+      "M": 21
+     },
+     "states": 2048,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.03409644630401431,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.034096446264248695
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 1.7,
+     "variant": "static partitioning"
+    },
+    {
+     "holes": {
+      "POLICY": 1,
+      "AN": 1,
+      "AD": 1,
+      "M": 24
+     },
+     "states": 2916,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.025201284494165806,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.02520128436297979
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 2.4,
+     "variant": "static partitioning"
+    },
+    {
+     "holes": {
+      "POLICY": 1,
+      "AN": 1,
+      "AD": 1,
+      "M": 27
+     },
+     "states": 4000,
+     "feasible": true,
+     "objective": 27.0,
+     "status": "feasible",
+     "certified": {
+      "loss0": 0.18134881423601998,
+      "loss1": 0.01869749032186089,
+      "loss2": 0.006676751642426548
+     },
+     "lower": {},
+     "thetas": {
+      "loss1": null,
+      "loss2": null,
+      "loss0": null
+     },
+     "seconds": 10.0,
+     "variant": "static partitioning"
+    }
+   ],
+   "exact_smallest": 27,
+   "exact_checked_up_to": 27
+  },
+  "complete sharing": {
+   "smallest": null,
+   "proved_violating_up_to": 24,
+   "walk": [
+    {
+     "holes": {
+      "POLICY": 2,
+      "AN": 1,
+      "AD": 1,
+      "M": 12
+     },
+     "states": 1820,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.10902575821585937,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.08187332257778462
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 2.8,
+     "variant": "complete sharing"
+    },
+    {
+     "holes": {
+      "POLICY": 2,
+      "AN": 1,
+      "AD": 1,
+      "M": 15
+     },
+     "states": 3264,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.08707835891109048,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.06143426814097233
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 7.0,
+     "variant": "complete sharing"
+    },
+    {
+     "holes": {
+      "POLICY": 2,
+      "AN": 1,
+      "AD": 1,
+      "M": 18
+     },
+     "states": 5320,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.06771927276750812,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.04568758096201112
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 28.4,
+     "variant": "complete sharing"
+    },
+    {
+     "holes": {
+      "POLICY": 2,
+      "AN": 1,
+      "AD": 1,
+      "M": 21
+     },
+     "states": 8096,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.05482643270601652,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.034932376470668706
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 146.8,
+     "variant": "complete sharing"
+    },
+    {
+     "holes": {
+      "POLICY": 2,
+      "AN": 1,
+      "AD": 1,
+      "M": 24
+     },
+     "states": 11700,
+     "feasible": false,
+     "objective": Infinity,
+     "status": "violates",
+     "certified": {
+      "loss0": null,
+      "loss1": 0.042646990818628445,
+      "loss2": null
+     },
+     "lower": {
+      "loss1": 0.026255343712791736
+     },
+     "thetas": {
+      "loss1": null
+     },
+     "seconds": 729.9,
+     "variant": "complete sharing"
+    },
+    {
+     "holes": {
+      "POLICY": 2,
+      "AN": 1,
+      "AD": 1,
+      "M": 27
+     },
+     "states": 16240,
+     "feasible": false,
+     "status": "too large",
+     "objective": Infinity,
+     "certified": {},
+     "lower": {},
+     "thetas": {},
+     "seconds": 10.6,
+     "variant": "complete sharing"
+    }
+   ],
+   "exact_smallest": null,
+   "exact_checked_up_to": 30
+  }
+ },
+ "evaluations": [
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 12
+   },
+   "states": 176,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.14122947821528506,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.13402782217987608
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.4,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 15
+   },
+   "states": 244,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.12360607485638345,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.12347218757756147
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.3,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 18
+   },
+   "states": 384,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.09806657470656187,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.09339429381719348
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.5,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 21
+   },
+   "states": 512,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.08864062730050938,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.07856987872338905
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.6,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 24
+   },
+   "states": 700,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.07037542133468001,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.06706677533948625
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.8,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 27
+   },
+   "states": 912,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.06242293904925747,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.05066745130197278
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.0,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 30
+   },
+   "states": 1144,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.05077355448219778,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.04847552776327389
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.3,
+   "variant": "DT alpha=1/4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 12
+   },
+   "states": 372,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.09806856751250019,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.09336226451024646
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.6,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 15
+   },
+   "states": 620,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.07893739056807295,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.0676186829887095
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.7,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 18
+   },
+   "states": 936,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.06049213074358467,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.050756498610451985
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.1,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 21
+   },
+   "states": 1336,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.04541535524445486,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.038278660189650565
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.6,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 24
+   },
+   "states": 1852,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.03568179662043304,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.028442086170082165
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 2.4,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 27
+   },
+   "states": 2476,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.02780056392072933,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.02115610624601416
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 3.8,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 30
+   },
+   "states": 3220,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "undecided",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.022054010466284545,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.016217408530840277
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 5.9,
+   "variant": "DT alpha=1/2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 744,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.06781354968491586,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.05446220145048382
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.0,
+   "variant": "DT alpha=1"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 1292,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.048426019917177515,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.036692840158284626
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.6,
+   "variant": "DT alpha=1"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 1980,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.0342284098222392,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.024286500997292806
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 2.8,
+   "variant": "DT alpha=1"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 2948,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "undecided",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.024256300385831455,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.016286392175340832
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 5.1,
+   "variant": "DT alpha=1"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 24
+   },
+   "states": 4084,
+   "feasible": true,
+   "objective": 24.0,
+   "status": "feasible",
+   "certified": {
+    "loss0": 0.1672198201390804,
+    "loss1": 0.0173113822322081,
+    "loss2": 0.008024683651298832
+   },
+   "lower": {},
+   "thetas": {
+    "loss1": null,
+    "loss2": null,
+    "loss0": null
+   },
+   "seconds": 18.4,
+   "variant": "DT alpha=1"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 1248,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.04895341411543407,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.035930347577650096
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.7,
+   "variant": "DT alpha=2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 2164,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.033108254693712806,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.020727163313208837
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 3.1,
+   "variant": "DT alpha=2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 3452,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "undecided",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.021693448480437163,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.013590789544601328
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 6.7,
+   "variant": "DT alpha=2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 5136,
+   "feasible": true,
+   "objective": 21.0,
+   "status": "feasible",
+   "certified": {
+    "loss0": 0.1477127649459487,
+    "loss1": 0.015284956330953992,
+    "loss2": 0.009646706013693176
+   },
+   "lower": {},
+   "thetas": {
+    "loss1": null,
+    "loss2": null,
+    "loss0": null
+   },
+   "seconds": 32.1,
+   "variant": "DT alpha=2"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 1660,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.040701362478449694,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.028966911576843113
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 2.2,
+   "variant": "DT alpha=4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 2880,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "undecided",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.027907417704791725,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.016971987541085642
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 5.4,
+   "variant": "DT alpha=4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 4696,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "undecided",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.018883641435973465,
+    "loss2": 0.025454914398186475
+   },
+   "lower": {
+    "loss2": 0.012085947115527407
+   },
+   "thetas": {
+    "loss1": null,
+    "loss2": null
+   },
+   "seconds": 21.2,
+   "variant": "DT alpha=4"
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 6936,
+   "feasible": true,
+   "objective": 21.0,
+   "status": "feasible",
+   "certified": {
+    "loss0": 0.1184747782099406,
+    "loss1": 0.011325787530164728,
+    "loss2": 0.015119354286384354
+   },
+   "lower": {},
+   "thetas": {
+    "loss1": null,
+    "loss2": null,
+    "loss0": null
+   },
+   "seconds": 64.3,
+   "variant": "DT alpha=4"
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 500,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.08791664200634892,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.08791664199120895
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.3,
+   "variant": "static partitioning"
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 864,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.0635257881927639,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.06352578818886778
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.6,
+   "variant": "static partitioning"
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 1372,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.0463722758869858,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.04637227569576957
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 0.9,
+   "variant": "static partitioning"
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 2048,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.03409644630401431,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.034096446264248695
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 1.7,
+   "variant": "static partitioning"
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 24
+   },
+   "states": 2916,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.025201284494165806,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.02520128436297979
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 2.4,
+   "variant": "static partitioning"
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 27
+   },
+   "states": 4000,
+   "feasible": true,
+   "objective": 27.0,
+   "status": "feasible",
+   "certified": {
+    "loss0": 0.18134881423601998,
+    "loss1": 0.01869749032186089,
+    "loss2": 0.006676751642426548
+   },
+   "lower": {},
+   "thetas": {
+    "loss1": null,
+    "loss2": null,
+    "loss0": null
+   },
+   "seconds": 10.0,
+   "variant": "static partitioning"
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 1820,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.10902575821585937,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.08187332257778462
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 2.8,
+   "variant": "complete sharing"
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 3264,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.08707835891109048,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.06143426814097233
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 7.0,
+   "variant": "complete sharing"
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 5320,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.06771927276750812,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.04568758096201112
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 28.4,
+   "variant": "complete sharing"
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 8096,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.05482643270601652,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.034932376470668706
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 146.8,
+   "variant": "complete sharing"
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 24
+   },
+   "states": 11700,
+   "feasible": false,
+   "objective": Infinity,
+   "status": "violates",
+   "certified": {
+    "loss0": null,
+    "loss1": 0.042646990818628445,
+    "loss2": null
+   },
+   "lower": {
+    "loss1": 0.026255343712791736
+   },
+   "thetas": {
+    "loss1": null
+   },
+   "seconds": 729.9,
+   "variant": "complete sharing"
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 27
+   },
+   "states": 16240,
+   "feasible": false,
+   "status": "too large",
+   "objective": Infinity,
+   "certified": {},
+   "lower": {},
+   "thetas": {},
+   "seconds": 10.6,
+   "variant": "complete sharing"
+  }
+ ],
+ "exact": [
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 12
+   },
+   "states": 176,
+   "loss": {
+    "loss0": 0.3294009527058539,
+    "loss1": 0.13763440394021,
+    "loss2": 0.1535196724463512
+   },
+   "seconds": 0.4,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 15
+   },
+   "states": 244,
+   "loss": {
+    "loss0": 0.3248784189287072,
+    "loss1": 0.12352940725576445,
+    "loss2": 0.11148509717526664
+   },
+   "seconds": 0.3,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 18
+   },
+   "states": 384,
+   "loss": {
+    "loss0": 0.29827735526141685,
+    "loss1": 0.09620919429458895,
+    "loss2": 0.08026523365648024
+   },
+   "seconds": 0.4,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 21
+   },
+   "states": 512,
+   "loss": {
+    "loss0": 0.2866679424675008,
+    "loss1": 0.08497394105121495,
+    "loss2": 0.05924112655758659
+   },
+   "seconds": 0.5,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 24
+   },
+   "states": 700,
+   "loss": {
+    "loss0": 0.2698788444575197,
+    "loss1": 0.06873522623037648,
+    "loss2": 0.04657343796104819
+   },
+   "seconds": 0.7,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 27
+   },
+   "states": 912,
+   "loss": {
+    "loss0": 0.2553340555462037,
+    "loss1": 0.058239988937625685,
+    "loss2": 0.034397404432904136
+   },
+   "seconds": 0.8,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 4,
+    "M": 30
+   },
+   "states": 1144,
+   "loss": {
+    "loss0": 0.2442974223441026,
+    "loss1": 0.0497498649524177,
+    "loss2": 0.028893781744286345
+   },
+   "seconds": 1.1,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 12
+   },
+   "states": 372,
+   "loss": {
+    "loss0": 0.2969122049080693,
+    "loss1": 0.09615678268075835,
+    "loss2": 0.08542230581647076
+   },
+   "seconds": 0.6,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 15
+   },
+   "states": 620,
+   "loss": {
+    "loss0": 0.2741183638133213,
+    "loss1": 0.07447506294637046,
+    "loss2": 0.05301715960638926
+   },
+   "seconds": 0.6,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 18
+   },
+   "states": 936,
+   "loss": {
+    "loss0": 0.25057479249151676,
+    "loss1": 0.05653570680871582,
+    "loss2": 0.03522202530660798
+   },
+   "seconds": 0.9,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 21
+   },
+   "states": 1336,
+   "loss": {
+    "loss0": 0.22960441886145663,
+    "loss1": 0.04254643917167706,
+    "loss2": 0.024812824630343493
+   },
+   "seconds": 1.3,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 24
+   },
+   "states": 1852,
+   "loss": {
+    "loss0": 0.21035175232994288,
+    "loss1": 0.03249688401705016,
+    "loss2": 0.016626462768647772
+   },
+   "seconds": 1.7,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 27
+   },
+   "states": 2476,
+   "loss": {
+    "loss0": 0.1931652545391803,
+    "loss1": 0.024918428704771553,
+    "loss2": 0.011495926895276313
+   },
+   "seconds": 2.4,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 2,
+    "M": 30
+   },
+   "states": 3220,
+   "loss": {
+    "loss0": 0.17700568762101004,
+    "loss1": 0.019177875913132494,
+    "loss2": 0.007883302556147116
+   },
+   "seconds": 3.0,
+   "feasible": true
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 744,
+   "loss": {
+    "loss0": 0.25504704979141213,
+    "loss1": 0.06305578828622359,
+    "loss2": 0.05132400709591843
+   },
+   "seconds": 0.9,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 1292,
+   "loss": {
+    "loss0": 0.22461137094810077,
+    "loss1": 0.04372189970632807,
+    "loss2": 0.029377752727328503
+   },
+   "seconds": 1.4,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 1980,
+   "loss": {
+    "loss0": 0.19959491979729202,
+    "loss1": 0.030144598054594882,
+    "loss2": 0.017618442125801704
+   },
+   "seconds": 2.0,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 2948,
+   "loss": {
+    "loss0": 0.175629055721262,
+    "loss1": 0.0207776108145705,
+    "loss2": 0.010874731152699935
+   },
+   "seconds": 3.0,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 1,
+    "AD": 1,
+    "M": 24
+   },
+   "states": 4084,
+   "loss": {
+    "loss0": 0.15564794801596216,
+    "loss1": 0.01441062625848088,
+    "loss2": 0.0066850790258338065
+   },
+   "seconds": 4.1,
+   "feasible": true
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 1248,
+   "loss": {
+    "loss0": 0.2152243196997662,
+    "loss1": 0.04367011439003416,
+    "loss2": 0.043162799217600946
+   },
+   "seconds": 1.5,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 2164,
+   "loss": {
+    "loss0": 0.18333000935893995,
+    "loss1": 0.027955164029143647,
+    "loss2": 0.024261753627361146
+   },
+   "seconds": 2.3,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 3452,
+   "loss": {
+    "loss0": 0.1572356997585451,
+    "loss1": 0.017970500039515364,
+    "loss2": 0.01331407327166535
+   },
+   "seconds": 3.9,
+   "feasible": true
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 1660,
+   "loss": {
+    "loss0": 0.18420082751912206,
+    "loss1": 0.03532187750215921,
+    "loss2": 0.06188357655425151
+   },
+   "seconds": 1.7,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 2880,
+   "loss": {
+    "loss0": 0.1502240159243369,
+    "loss1": 0.022893343061376175,
+    "loss2": 0.03521571123917896
+   },
+   "seconds": 3.1,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 4696,
+   "loss": {
+    "loss0": 0.12605181955661715,
+    "loss1": 0.014455882780758112,
+    "loss2": 0.018989042551352454
+   },
+   "seconds": 5.2,
+   "feasible": true
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 500,
+   "loss": {
+    "loss0": 0.29368556804944024,
+    "loss1": 0.08791664199869748,
+    "loss2": 0.0615384615384615
+   },
+   "seconds": 0.3,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 864,
+   "loss": {
+    "loss0": 0.26594943950730027,
+    "loss1": 0.0635257881903349,
+    "loss2": 0.03791469194312796
+   },
+   "seconds": 0.5,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 1372,
+   "loss": {
+    "loss0": 0.2412058021379847,
+    "loss1": 0.04637227586733325,
+    "loss2": 0.024060150375939837
+   },
+   "seconds": 0.8,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 2048,
+   "loss": {
+    "loss0": 0.21906700644609264,
+    "loss1": 0.03409644629905373,
+    "loss2": 0.015541525012141805
+   },
+   "seconds": 1.0,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 24
+   },
+   "states": 2916,
+   "loss": {
+    "loss0": 0.19920683333571915,
+    "loss1": 0.025201284482977124,
+    "loss2": 0.010150674068199837
+   },
+   "seconds": 1.6,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 1,
+    "AN": 1,
+    "AD": 1,
+    "M": 27
+   },
+   "states": 4000,
+   "loss": {
+    "loss0": 0.1813488123993655,
+    "loss1": 0.018697490301507528,
+    "loss2": 0.006676751343174586
+   },
+   "seconds": 2.6,
+   "feasible": true
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 12
+   },
+   "states": 1820,
+   "loss": {
+    "loss0": 0.13779086513907954,
+    "loss1": 0.09762606109789189,
+    "loss2": 0.1312851314766005
+   },
+   "seconds": 1.8,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 15
+   },
+   "states": 3264,
+   "loss": {
+    "loss0": 0.1051794839103282,
+    "loss1": 0.07439689430906114,
+    "loss2": 0.0964557538425265
+   },
+   "seconds": 3.0,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 18
+   },
+   "states": 5320,
+   "loss": {
+    "loss0": 0.0807107516877925,
+    "loss1": 0.0571828538339869,
+    "loss2": 0.07256685859073793
+   },
+   "seconds": 4.2,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 8096,
+   "loss": {
+    "loss0": 0.062178645913417964,
+    "loss1": 0.04415297654625878,
+    "loss2": 0.055358548708990034
+   },
+   "seconds": 6.2,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 24
+   },
+   "states": 11700,
+   "loss": {
+    "loss0": 0.04804390041027095,
+    "loss1": 0.03418490747549117,
+    "loss2": 0.042575921612119046
+   },
+   "seconds": 9.1,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 27
+   },
+   "states": 16240,
+   "loss": {
+    "loss0": 0.037205903850777405,
+    "loss1": 0.02651480247132572,
+    "loss2": 0.032903632526728246
+   },
+   "seconds": 13.4,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 2,
+    "AN": 1,
+    "AD": 1,
+    "M": 30
+   },
+   "states": 21824,
+   "loss": {
+    "loss0": 0.02886231755337194,
+    "loss1": 0.020592126561420072,
+    "loss2": 0.0255040628237687
+   },
+   "seconds": 19.3,
+   "feasible": false
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 2,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 5136,
+   "loss": {
+    "loss0": 0.13462623990258418,
+    "loss1": 0.011506647472356017,
+    "loss2": 0.007278750427972425
+   },
+   "seconds": 5.8
+  },
+  {
+   "holes": {
+    "POLICY": 0,
+    "AN": 4,
+    "AD": 1,
+    "M": 21
+   },
+   "states": 6936,
+   "loss": {
+    "loss0": 0.10675811991610167,
+    "loss1": 0.008096691758320717,
+    "loss2": 0.010651837082805496
+   },
+   "seconds": 7.7
+  }
+ ],
+ "confirm": {
+  "holes": {
+   "POLICY": 0,
+   "AN": 4,
+   "AD": 1,
+   "M": 21
+  },
+  "states_lumped": 6936,
+  "states_program": 12152,
+  "costs": {
+   "loss0": {
+    "upper": 0.11847477814142013,
+    "lower": 0.09588895604864173,
+    "exact": 0.10675811991610167,
+    "upper_on_program_chain": 0.11847477814142013,
+    "fp_error": 5.080949277471792e-13,
+    "template_rank": 2360,
+    "simulated": 0.10692156375,
+    "sim_se": 0.00011599059552298502
+   },
+   "loss1": {
+    "upper": 0.01132579690736845,
+    "lower": 0.0054501536056870605,
+    "exact": 0.008096691758320717,
+    "upper_on_program_chain": 0.01132579690736845,
+    "fp_error": 2.851026591460626e-13,
+    "template_rank": 2368,
+    "simulated": 0.008092632976973683,
+    "sim_se": 1.3577996322477019e-05
+   },
+   "loss2": {
+    "upper": 0.015119354289818728,
+    "lower": 0.006325476335372754,
+    "exact": 0.010651837082805496,
+    "upper_on_program_chain": 0.015119354289819838,
+    "fp_error": 1.9078891877445655e-13,
+    "template_rank": 2352,
+    "simulated": 0.010671906562499998,
+    "sim_se": 9.56299007264271e-06
+   }
+  }
+ }
+}

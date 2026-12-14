@@ -69,7 +69,10 @@ def verify(P: sp.csr_matrix, c: np.ndarray, F: np.ndarray) -> tuple[float, float
 
 def _solve_lp(D: np.ndarray, c: np.ndarray, rows: np.ndarray, bound: float):
     K = D.shape[1]
-    A = np.hstack([D[rows], -np.ones((len(rows), 1))])
+    if sp.issparse(D):
+        A = sp.hstack([D[rows], -sp.csr_matrix(np.ones((len(rows), 1)))]).tocsc()
+    else:
+        A = np.hstack([D[rows], -np.ones((len(rows), 1))])
     obj = np.zeros(K + 1)
     obj[-1] = 1.0
     bounds = [(-bound, bound) if bound else (None, None)] * K + [(None, None)]
@@ -96,8 +99,12 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
     P = P.tocsr()
     n = P.shape[0]
     c = np.asarray(c, dtype=float)
-    Phi, _T = orthonormalise(basis)                     # same span, well conditioned
-    D = P @ Phi - Phi                                   # n x K, drift of each basis function
+    if sp.issparse(basis.Phi):                          # grid templates: local, sparse
+        Phi = basis.Phi.tocsr()
+        D = (P @ Phi - Phi).tocsr()
+    else:
+        Phi, _T = orthonormalise(basis)                 # same span, well conditioned
+        D = P @ Phi - Phi                               # n x K, drift of each basis function
     rng = np.random.default_rng(seed)
 
     # Scale the cost so that the LP's objective is of order 1 (tails of 1e-6 would otherwise
@@ -110,8 +117,9 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
             active = np.arange(n)
         else:
             seeds = [np.flatnonzero(cs > 0), rng.choice(n, init_states, replace=False)]
-            for j in range(Phi.shape[1]):            # where each basis function is largest
-                seeds.append(np.array([int(np.argmax(Phi[:, j]))]))
+            # where each basis function is largest
+            seeds.append(np.asarray(Phi.argmax(axis=0)).ravel() if sp.issparse(Phi)
+                         else np.argmax(Phi, axis=0))
             active = np.unique(np.concatenate(seeds))
         rounds = 0
         try:

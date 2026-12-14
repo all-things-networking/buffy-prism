@@ -42,7 +42,7 @@ def main(argv=None) -> int:
         print("best:", json.dumps(res["best"]))
         if args.out:
             Path(args.out).write_text(json.dumps(res, indent=1))
-        return 0 if res["best"]["feasible"] else 1
+        return 0 if res["best"] and res["best"]["feasible"] else 1
     row = evaluate(spec, _consts(args.D))
     return 0 if row["feasible"] else 1
 

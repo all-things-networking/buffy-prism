@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from itertools import combinations, product
 
 import numpy as np
+import scipy.sparse as sp
 
 from .model import Kernel
 
@@ -22,7 +23,7 @@ DEFAULT_THETAS = (0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0, 1.5)
 
 @dataclass
 class Basis:
-    Phi: np.ndarray      # n x K
+    Phi: np.ndarray      # n x K (dense), or a scipy sparse matrix for grid templates
     names: list[str]
 
     @property
@@ -124,3 +125,37 @@ def orthonormalise(basis: Basis, rcond: float = 1e-10) -> tuple[np.ndarray, np.n
     U, s, Vt = np.linalg.svd(basis.Phi, full_matrices=False)
     k = int(np.sum(s > rcond * s[0]))
     return U[:, :k], (np.diag(s[:k]) @ Vt[:k])
+
+
+def _hat_cell(x: np.ndarray, step: int) -> tuple[np.ndarray, np.ndarray, int]:
+    """For knots 0, step, 2 step, ...: each value's two neighbouring knots (n x 2) and their
+    piecewise-linear weights (n x 2), and the number of knots."""
+    x = x.astype(float)
+    nk = max(2, int(np.ceil(x.max() / step)) + 1)
+    j = np.minimum((x // step).astype(np.int64), nk - 2)
+    t = (x - j * step) / step
+    return np.stack([j, j + 1], axis=1), np.stack([1 - t, t], axis=1), nk
+
+
+def grid_basis(k: Kernel, coords: list[str], steps: dict[str, int], modes: list[str] | None = None,
+               default_step: int = 2) -> Basis:
+    """Piecewise-linear certificates: tensor-product hat functions on a grid over `coords`
+    (knot spacing per coordinate; 1 makes the template exact along that coordinate), one copy
+    per joint value of the mode variables. The functions are local, so the LP is sparse and no
+    exponential rates need tuning; the price is more terms than the exponential templates."""
+    n = k.n
+    idx = np.zeros((n, 1), dtype=np.int64)       # each state's cell corners (flattened index)
+    wts = np.ones((n, 1))                        # and their multilinear weights
+    for x in coords:
+        jj, w, nk = _hat_cell(k.var(x), int(steps.get(x, default_step)))
+        idx = (idx[:, :, None] * nk + jj[:, None, :]).reshape(n, -1)
+        wts = (wts[:, :, None] * w[:, None, :]).reshape(n, -1)
+    if modes:
+        key = np.stack([k.var(m) for m in modes], axis=1)
+        _, grp = np.unique(key, axis=0, return_inverse=True)
+        idx = idx * (int(grp.max()) + 1) + grp.ravel()[:, None]
+    Phi = sp.csr_matrix((wts.ravel(), (np.repeat(np.arange(n), idx.shape[1]), idx.ravel())))
+    Phi.sum_duplicates()
+    Phi.eliminate_zeros()
+    used = np.flatnonzero(Phi.getnnz(axis=0) > 0)
+    return Basis(Phi=Phi[:, used].tocsr(), names=[f"hat{int(u)}" for u in used])

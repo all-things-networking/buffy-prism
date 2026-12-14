@@ -1,0 +1,66 @@
+// A three-port shared-buffer switch. The ports share a buffer of M packets; each port's link
+// sends one packet per time step. Admission of a packet for port i (q_i packets queued, S in
+// the whole buffer) follows POLICY:
+//   0  Dynamic Thresholds (Choudhury & Hahne, 1998), the policy of shared-memory switch chips:
+//      admit while q_i < alpha * (M - S), alpha = AN / AD, so a port may use at most alpha
+//      times the free buffer;
+//   1  static partitioning: admit while q_i < M / 3;
+//   2  complete sharing: admit while S < M.
+//
+// Traffic per port (packets per step arriving at the port's queue from the fabric):
+//   port 0, incast: bursts of 2 packets per step (twice the link rate) lasting 10 steps on
+//           average, about one sixth of the time, 0.1 per step otherwise; load 0.42;
+//   port 1, bursty: ON for 5 steps on average one third of the time, 1.5 packets per step,
+//           0.2 per step otherwise; load 0.63;
+//   port 2, steady: batches of 2 with probability 0.4 per step; load 0.8.
+//
+// Buffy rewards count tail drops only at arrival, so a rejected packet stays in its port's
+// ingress buffer `in` until the next step, where it is discarded first: the reward lost_i reads
+// this step's rejections as the ingress backlog at the end of the step. The future does not
+// depend on those packets, so certsyn lumps them away (model.lump).
+
+const M = 36;       // shared buffer, packets
+const POLICY = 0;
+const AN = 1;       // alpha = AN / AD
+const AD = 1;
+const BMAX = 2;     // most arrivals per port per step
+
+sw(buffer[3] in, buffer[3] q, buffer[3] out, buffer[3] junk) {
+    // Last step's rejected packets leave.
+    for (i in 0..3) do {
+        move-p(in[i], junk[i], backlog-p(in[i]) - arrivals-p(in[i]));
+    }
+    // Every port sends one packet.
+    for (i in 0..3) do {
+        move-p(q[i], out[i], 1);
+    }
+    // Admission, packet by packet, ports in order.
+    for (i in 0..3) do {
+        local int k = arrivals-p(in[i]);
+        for (j in 0..BMAX) do {
+            if (j < k) {
+                local int s = backlog-p(q[0]) + backlog-p(q[1]) + backlog-p(q[2]);
+                local int qi = backlog-p(q[i]);
+                local bool ok = POLICY == 0 ? AD * qi < AN * (M - s)
+                              : (POLICY == 1 ? 3 * qi < M : s < M);
+                if (ok) {
+                    move-p(in[i], q[i], 1);
+                }
+            }
+        }
+    }
+}
+
+network {
+    capacity sw.in = 4;    // at most BMAX left over plus BMAX new
+    capacity sw.q = M;     // never binding: admission keeps the total at most M
+    phase on0 = 0 ~ on0 == 1 ? bernoulli(0.9) : bernoulli(0.02);
+    phase on1 = 0 ~ on1 == 1 ? bernoulli(0.8) : bernoulli(0.1);
+    traffic sw.in[0] ~ on0 == 1 ? {2: 1.0} : bernoulli(0.1);
+    traffic sw.in[1] ~ on1 == 1 ? {1: 0.5, 2: 0.5} : bernoulli(0.2);
+    traffic sw.in[2] ~ {0: 0.6, 2: 0.4};
+}
+
+reward lost0: backlog-p(sw.in[0]);
+reward lost1: backlog-p(sw.in[1]);
+reward lost2: backlog-p(sw.in[2]);

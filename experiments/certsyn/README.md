@@ -20,6 +20,39 @@ other queue's state, is the case Kingman-type bounds do not cover. The committed
 from a run that tightened every candidate's objective (about 80 minutes on a laptop, 4 worker
 processes); the current search skips candidates ruled out by a requirement and is not yet timed.
 
+**Buffer sizing for a shared-buffer switch** ([`results/dt3_sizing.md`](results/dt3_sizing.md)).
+Three ports share a buffer of M packets; port 0 receives incast bursts at twice its link
+rate, port 1 is bursty, port 2 steady. For each admission policy, certsyn finds the smallest
+M at which ports 1 and 2 certifiably lose at most 2% of their packets, and proves smaller
+buffers insufficient with lower-bound certificates:
+
+| policy | certified smallest M | proved insufficient | exact smallest M |
+|---|---|---|---|
+| Dynamic Thresholds, alpha = 4 | **21** | M <= 12 | 18 |
+| Dynamic Thresholds, alpha = 2 | **21** | M <= 15 | 18 |
+| Dynamic Thresholds, alpha = 1 | 24 | M <= 18 | 24 |
+| static partitioning | 27 | M <= 24 | 27 |
+| Dynamic Thresholds, alpha = 1/2 | > 30 | M <= 27 | 30 |
+| Dynamic Thresholds, alpha = 1/4 | > 30 | M <= 30 | > 30 |
+| complete sharing | > 24 (larger chains over the state limit) | M <= 24 | > 30 |
+
+At the same certified loss target, Dynamic Thresholds with alpha >= 2 needs 22% less buffer
+than static partitioning (33% under the exact model) and alpha = 1 needs 3 packets more.
+Smaller alpha is *proved* worse than static partitioning (alpha = 1/2 fails at 27 packets,
+alpha = 1/4 at every size up to 30), and complete sharing provably needs more than 24 packets
+(more than 30 under the exact model). Certification costs one grid step (3 packets) for
+alpha >= 2, nothing for alpha = 1 and static partitioning; for alpha = 1/2 the exact size, 30,
+is the largest tried and is not certified. At the chosen design (alpha = 4, M = 21; 6,936 lumped states, 12,152 in the
+program's own chain) every certified loss brackets the exact and simulated values (lower
+0.6-0.9x, upper 1.1-1.4x), and the certificates check on the unlumped chain with the same
+values. The whole search takes 16 minutes (4 worker processes).
+
+These certificates are piecewise-linear on a grid over the three queues, with about a third
+as many terms as states: the compact exponential templates that are tight for the scheduler
+are 4-11x loose once the ports are strongly coupled through the shared buffer (alpha >= 2),
+and even an arbitrary function of the admission guard's own quantities is 3-4x loose. That
+is why the study stops at about 12,000 lumped states; see the design notes.
+
 ## How it works
 
 1. **Front end.** `buffyc-mc --target jani` compiles the program (holes passed as `-D NAME=v`);
@@ -45,6 +78,14 @@ processes); the current search skips candidates ruled out by a requirement and i
    `give_up` times the bound) rules the candidate out, and nothing else is certified for it.
    The objective is tightened fully, on candidates that meet every requirement. The
    candidates of one coordinate are certified in parallel (`workers` in the spec).
+5. **Sizing, lower bounds, lumping** (for the switch). When the objective is a hole (a buffer
+   size), each variant (a policy and its parameters, `[[variant]]` in the spec) is walked up
+   through the sizes until its requirements are certified; a failing size is passed to a
+   lower-bound certificate (E_pi[c] >= min_s (c + PF - F)), which can prove it insufficient.
+   States that differ only in variables the future does not read are merged after an exact
+   lumpability check (`[lump]`). Grid templates (`kind = "grid"`) give sparse LPs with no
+   rates to tune; derived coordinates (`[derived]`) let exponential templates use quantities
+   such as an admission guard's.
 
 ## Running it
 
@@ -57,6 +98,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn certify experiments/certsyn/sched2.to
 PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.toml --out /tmp/syn.json
 .venv/bin/python experiments/certsyn/g1_gate.py            # full gate run (slow: simulation)
 .venv/bin/python experiments/certsyn/g1_gate.py --quick    # coarse
+.venv/bin/python experiments/certsyn/dt3_study.py          # switch sizing (about 20 min)
 .venv/bin/python tests/test_certsyn.py                     # unit tests
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
@@ -70,10 +112,20 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   hole). Spec: both flows lose at most 1e-5 of their packets (certified), minimise the certified
   P(flow 0 backlog >= 20).
 
+- `models/dt3.buffy` + `dt3.toml`: a three-port shared-buffer switch with Dynamic Thresholds
+  (`POLICY = 0`, alpha = AN / AD), static partitioning (1) or complete sharing (2). Buffy rewards
+  count drops only where packets arrive, so the switch holds each rejected packet in its
+  ingress buffer for one step, where the loss reward reads it; certsyn lumps those states
+  away. Spec: ports 1 and 2 lose at most 2% of their packets (certified), smallest buffer M.
+
 ## Limits of the prototype
 
-- The verifier enumerates the module's reachable states (thousands here). The region-based
-  symbolic check, parametric capacities and composition of module contracts are not built.
+- The verifier enumerates the module's reachable states (up to about 12,000 after lumping
+  here). The region-based symbolic check, parametric capacities and composition of module
+  contracts are not built.
+- Compact certificates for strongly coupled shared state are open: the grid templates that
+  make the switch tight grow with the state space, and their LP took over ten minutes for a
+  single bound at 18,000 states.
 - Holes are compile-time constants searched on a grid, one coordinate at a time. Giving up on
   a requirement after the coarse grid is a heuristic: it can reject a candidate whose
   certificate refinement would have accepted, never accept a wrong one.
