@@ -97,6 +97,22 @@ def align(ref: Kernel, k: Kernel) -> Kernel:
                   initial=int(perm[k.initial]), consts=k.consts)
 
 
+def embed(ref: Kernel, k: Kernel) -> np.ndarray:
+    """Index of each of k's states among ref's states (matched by valuation). At a policy with
+    probabilities of exactly 0 or 1, the chain Buffy compiles can reach fewer states than the
+    interior chains do; those states are a closed subset of ref's, so a certificate F for ref
+    restricted to them, F[embed(ref, k)], is a certificate for k with at most the same bound.
+    Raises if k has a state ref lacks."""
+    names = list(ref.vars)
+    if set(k.vars) != set(names):
+        raise ValueError("the chains have different state variables")
+    index = {tuple(row): i for i, row in enumerate(np.stack([ref.vars[v] for v in names], 1))}
+    try:
+        return np.array([index[tuple(row)] for row in np.stack([k.vars[v] for v in names], 1)])
+    except KeyError as e:
+        raise ValueError(f"state {e} is reachable in the compiled chain only") from e
+
+
 def affine_kernel(make_kernel, holes: list[str], fixed: dict | None = None, h0: float = 0.5,
                   delta: float = 0.25, seed: int = 0, tol: float = 1e-12) -> AffineKernel:
     """Build the affine form of the chain in the policy holes. `make_kernel(consts)` compiles
@@ -304,17 +320,43 @@ def _certify_one(k: Kernel, spec, cost, theta, prev_g: float | None = None) -> d
 
 
 def _refit(ak: AffineKernel, spec, H, name: str, entry: dict, limit: float) -> dict:
-    """Search the decay rate of one requirement's certificate at policy H until the limit is
-    certified (or the search gives up); keep the better of the result and `entry`."""
+    """Fit the decay rate of one requirement's certificate at policy H until the limit is
+    certified (or the search gives up); keep the better of the result and `entry`.
+    `[policy] refit = "search"` (default) runs a coarse search; `"local"` tries 1.3x either
+    side of the current rate, which costs two LPs."""
     from .synth import certify_cost
     k = ak.at(H)
     c = next(x for x in spec.costs if x.name == name)
+    if spec.policy.get("refit", "search") == "local" and entry.get("theta"):
+        best = entry
+        for t in (entry["theta"] * 1.3, entry["theta"] / 1.3):
+            e = _certify_one(k, spec, c, t, entry["g"])
+            if e["g"] < best["g"]:
+                best = dict(entry, **e)
+            if best["g"] <= limit:
+                break
+        return best
     cert = certify_cost(k, spec, c, theta_start=entry.get("theta"), grid=4, refine=3,
                         stop_below=limit, give_up_above=3 * limit)
     if cert.g >= entry["g"]:
         return entry
     return dict(entry, F=cert.F, g=cert.g, F_lp=cert.F, mu=cert.info.get("dual"),
                 theta=(cert.info.get("thetas") or {}).get(c.target(), entry.get("theta")))
+
+
+def _lp_job(args):
+    k, spec, cost, theta, prev_g = args
+    return _certify_one(k, spec, cost, theta, prev_g)
+
+
+def _run_lps(k: Kernel, spec, jobs: list, workers: int) -> list[dict]:
+    """Certificate LPs (cost, decay rate, previous bound), in parallel processes when
+    `workers` > 1. Each LP is independent; the results come back in order."""
+    if workers <= 1 or len(jobs) <= 1:
+        return [_certify_one(k, spec, c, t, g) for c, t, g in jobs]
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as ex:
+        return list(ex.map(_lp_job, [(k, spec, c, t, g) for c, t, g in jobs]))
 
 
 def certify_all(ak: AffineKernel, spec, H, previous: dict | None = None,
@@ -325,11 +367,13 @@ def certify_all(ak: AffineKernel, spec, H, previous: dict | None = None,
     search; "local": the previous rate and 1.3x either side; "fixed": the previous rate only
     (one LP per cost). A previous certificate is kept when it is still better at H: it
     remains valid, since any F gives a sound bound. Requirements far below their limits are
-    not tightened further."""
+    not tightened further. In "local" and "fixed" mode the LPs run in `[policy] workers`
+    processes."""
     from .synth import certify_cost
     k = ak.at(H)
     costs = _costs(ak, spec)
-    out = {}
+    workers = int(spec.policy.get("workers", 1))
+    out, jobs = {}, []
     for c in spec.costs:
         prev = (previous or {}).get(c.name)
         th = prev["theta"] if prev else None
@@ -338,23 +382,25 @@ def certify_all(ak: AffineKernel, spec, H, previous: dict | None = None,
             stop = 0.01 * spec.require[c.name] if c.name in spec.require else None
             cert = certify_cost(k, spec, c, theta_start=th, grid=grid, refine=refine,
                                 stop_below=stop)
-            new = {"F": cert.F, "g": cert.g,
-                   "theta": (cert.info.get("thetas") or {}).get(c.target()),
-                   "mu": cert.info.get("dual"), "F_lp": cert.F}
-        else:
-            thetas = [th] if (mode == "fixed" or th is None) else [th / 1.3, th, th * 1.3]
-            new = None
-            if mode == "fixed" and c.name in spec.require:
-                # A requirement with ample slack keeps its old certificate: no LP needed.
-                g_old, _e, _r = verify(k.P, c.vector(k), prev["F"])
-                if g_old / c.per <= 0.1 * spec.require[c.name]:
-                    thetas = []
-                    new = dict(prev, g=g_old / c.per)
-            for t in thetas:
-                e = _certify_one(k, spec, c, t, prev["g"])
-                if new is None or e["g"] < new["g"]:
-                    new = e
-        if prev is not None:
+            out[c.name] = {"F": cert.F, "g": cert.g,
+                           "theta": (cert.info.get("thetas") or {}).get(c.target()),
+                           "mu": cert.info.get("dual"), "F_lp": cert.F}
+            continue
+        thetas = [th] if (mode == "fixed" or th is None) else [th / 1.3, th, th * 1.3]
+        if c.name in spec.require and prev["F"].any():
+            # A requirement with ample slack keeps its old certificate: no LP needed.
+            g_old, _e, _r = verify(k.P, c.vector(k), prev["F"])
+            if g_old / c.per <= 0.1 * spec.require[c.name]:
+                out[c.name] = dict(prev, g=g_old / c.per)
+                continue
+        jobs += [(c, t, prev["g"]) for t in thetas]
+    for (c, _t, _g), e in zip(jobs, _run_lps(k, spec, jobs, workers)):
+        if c.name not in out or e["g"] < out[c.name]["g"]:
+            out[c.name] = e
+    for c in spec.costs:
+        new = out[c.name]
+        prev = (previous or {}).get(c.name)
+        if prev is not None and prev["F"].any():
             g_old, _e, _r = verify(k.P, c.vector(k), prev["F"])
             if g_old / c.per < new["g"]:
                 new = dict(new, F=prev["F"], g=g_old / c.per)
@@ -394,7 +440,8 @@ def synthesise_policy(spec, fixed: dict | None = None, log=print) -> dict:
         zero = np.zeros(ak.n)
         guess = {c.name: {"theta": seeds.get(c.name), "F": zero,
                           "g": spec.require.get(c.name, 1e-3)} for c in spec.costs}
-        certs = certify_all(ak, spec, H, previous=guess, mode="local", log=log)
+        certs = certify_all(ak, spec, H, previous=guess, mode=pol.get("start_fit", "local"),
+                            log=log)
     else:
         certs = certify_all(ak, spec, H, mode="quick", log=log)
     history = []
@@ -493,9 +540,11 @@ def synthesise_policy(spec, fixed: dict | None = None, log=print) -> dict:
 def confirm(spec, result: dict, workdir=None) -> dict[str, float]:
     """Verify the result's certificates on the chain Buffy compiles for the chosen policy."""
     ak = result["affine"]
-    k = align(ak.base, spec.kernel(dict(result["fixed"] or {}, **result["policy"]), workdir))
+    k = spec.kernel(dict(result["fixed"] or {}, **result["policy"]), workdir)
+    idx = embed(ak.base, k)
     out = {}
     for c in spec.costs:
-        g, _e, _r = verify(k.P, c.vector(k), result["certificates"][c.name])
+        g, _e, _r = verify(k.P, c.vector(k), result["certificates"][c.name][idx])
         out[c.name] = g / c.per
+    out["states"] = k.n
     return out

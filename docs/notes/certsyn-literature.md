@@ -181,6 +181,19 @@ terms, but flow 1's loss certificate at the old rate read 1.3e-5 against an exac
 requirement that fails by up to 3x is therefore refitted (rate search, stopping at the
 limit) before the trial is rejected.
 
+The template has to see the policy's own boundaries. The four-cell scheduler changes
+behaviour where either queue reaches T, so the relative value functions have a kink there on
+both queues. Without a region boundary at T the certificates were 1.8-7.8x loose at good
+policies, and no decay rate fixed it: at threshold 16 the search's final policy had a
+certified tail 7.8x its exact value (6.1e-7) at every rate from 0.39 to 0.85, and at
+threshold 8 flow 1's loss certificate read 1.8x its exact value, so every move toward the
+optimum, where that requirement binds, was rejected and the search stalled after small steps.
+With `[template] splits = { sched_ib0 = ["T"], sched_ib1 = ["T"] }` the same bounds are
+1.13-1.37x of exact. A split on both queues multiplies the template by about 3.5 (360 to 1,260
+terms), and each LP then takes 2-5 minutes, so the LPs of one trial policy run in parallel
+and decay rates are fitted once (`start_fit`, `refit`, `final_fit`). Region boundaries are
+mechanical to derive: they are the constants a guard compares a queue against.
+
 ## 4. What the prototype does not do yet
 
 - The verifier enumerates the module's reachable state space (built by Storm from the compiled

@@ -115,11 +115,28 @@ def run_one(args):
     T, baseline, sim, log_dir = args
     spec = Spec.load(SPEC)
     logged = log_dir / f"sched3_T{T}.jsonl" if log_dir else None
+    cached = log_dir / f"sched3_T{T}_row.json" if log_dir else None
+    if cached and cached.exists() and logged.exists() and \
+            cached.stat().st_mtime >= logged.stat().st_mtime:
+        return json.loads(cached.read_text())     # baselines and simulation already done
+    prior = []
     if logged and logged.exists():
+        prior = [json.loads(x) for x in logged.read_text().splitlines() if x.strip()]
+    if any(e["event"] == "result" for e in prior):
         r = from_log(logged)
         ak = affine_kernel(spec.kernel, list(spec.policy["holes"]), {"T": T})
     else:
-        lines = []
+        # An interrupted run restarts from its last accepted policy (the trial in progress
+        # and any decay-rate refits are redone); the log keeps both parts.
+        steps = [e for e in prior if e["event"] == "iterate"]
+        offset = steps[-1]["seconds"] if steps else 0.0
+        if steps:
+            spec.policy["start"] = steps[-1]["policy"]
+        lines = [json.dumps(e) for e in prior if e["event"] in ("iterate", "trial")]
+        if steps:
+            with open(logged, "a") as f:
+                f.write(json.dumps({"event": "resume", "policy": steps[-1]["policy"],
+                                    "seconds": offset}) + "\n")
 
         def log(line):
             lines.append(line)
@@ -129,6 +146,8 @@ def run_one(args):
 
         res = synthesise_policy(spec, fixed={"T": T}, log=log)
         ak = res["affine"]
+        res["seconds"] = round(res["seconds"] + offset, 1)
+        res["lps"]["trial_policies"] += sum(1 for e in prior if e["event"] == "trial")
         r = {"policy": res["policy"], "feasible": res["feasible"],
              "certified": res["certified"], "seconds": res["seconds"], "lps": res["lps"],
              "thetas": res["thetas"], "compiled_chain": confirm(spec, res),
@@ -146,7 +165,8 @@ def run_one(args):
            "exact": exact_costs(ak, spec, H), "states": ak.n,
            "history": [{k: h[k] for k in ("phase", "policy", "certified", "seconds")}
                        for h in r["history"]],
-           "trials": len(r["trials"])}
+           "trials": len(r["trials"]),
+           "accepted": sum(1 for t in r["trials"] if t.get("accepted"))}
     if baseline:
         t = time.time()
         row["best_of_class"] = exact_best(ak, spec)
@@ -158,6 +178,8 @@ def run_one(args):
                      for s in range(4))
         row["simulated"] = {c.name: float(counts @ c.vector(k) / counts.sum()) / c.per
                             for c in spec.costs}
+    if cached:
+        cached.write_text(json.dumps(row))
     return row
 
 
@@ -214,10 +236,12 @@ def report(rows, g1) -> str:
                      f"{fmt(best['certified'][o])}.")
     lines += ["", "## Search", ""]
     for r in rows:
-        lines.append(f"- T = {r['T']}: {len(r['history']) - 1} accepted steps out of "
+        lines.append(f"- T = {r['T']}: {r['accepted']} accepted steps out of "
                      f"{r['lps']['trial_policies']} certified trial policies, "
                      f"{r['lps']['refits']} decay-rate refits, {r['seconds'] / 60:.0f} min; "
-                     f"{r['states']} states; affine form checked to "
+                     f"{r['states']} states in the affine model "
+                     f"({r['compiled_chain'].get('states', r['states'])} reachable at the "
+                     f"chosen policy); affine form checked to "
                      f"{r['affine_check_error']:.1e}.")
     return "\n".join(lines) + "\n"
 

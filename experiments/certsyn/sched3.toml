@@ -14,11 +14,21 @@ holes = ["PSS", "PSL", "PLS", "PLL"]
 start = 0.75                   # the best single weight for sched2.buffy
 iterations = 40
 thetas = { loss0 = 0.17, loss1 = 0.26, tail0 = 0.39 }   # decay rates to start from (G1, P = 0.75)
+# With the threshold splits below, the bounds are insensitive to the decay rate, and each
+# certificate LP takes minutes: fit rates once, refit by one step either side, run the LPs
+# of one policy in parallel.
+start_fit = "fixed"
+refit = "local"
+final_fit = "fixed"
+workers = 2
 
 [template]
 queues = ["sched_ib0", "sched_ib1"]
 modes = ["on"]
 thetas = [0.05, 0.3, 1.0]
+# The policy changes behaviour where either queue reaches T, so the certificate gets a region
+# boundary there on both queues. Without it, bounds were 1.8-7.8x loose at good policies.
+splits = { sched_ib0 = ["T"], sched_ib1 = ["T"] }
 
 [[cost]]
 name = "loss0"
