@@ -139,11 +139,54 @@ hole's values in increasing order and stops at the first whose requirements are 
 Candidates that fail are passed to the lower-bound check, so the result for a variant reads
 "certified sufficient at M, proved insufficient up to M'". Variants are walked in parallel.
 
+**Policy holes.** A policy hole is a Buffy constant used as the probability of a random draw
+made at most once per time step, typically in a branch chosen by what the scheduler observes
+(`models/sched3.buffy`: the probability of serving flow 0 in each of four short/long cells).
+Every transition probability and reward is then affine in the holes, P(H) = P(H0) +
+sum_k (H_k - H0_k) D_k. certsyn builds P(H0) and the D_k from K + 1 compilations at interior
+values and checks the affine form exactly at one more random point, so a hole drawn twice in a
+step (a product) or one that changes the reachable states is rejected, not approximated.
+
+**Searching policy holes with certificates.** Three schemes, in the order tried:
+
+1. *Alternation* (policy LP with the certificates fixed, then certificate LPs with the policy
+   fixed; the proposal's learner-verifier loop). Each step keeps the other's solution valid,
+   so the certified objective never increases, but it stalls: a certificate fitted to one
+   policy carries no information about how the stationary distribution moves when the
+   policy changes. On a toy queue with a limit on average service effort, the effort
+   certificate at a uniform policy is the constant function, so with it fixed the policy LP
+   must keep every service probability under the limit separately: it cannot trade effort
+   between short and long queues, which is where the better policies are.
+2. *A joint linearised step* (policy change and new template coefficients in one LP, the
+   bilinear term dP (F_new - F_old) dropped, trust region on dP). It moves, but the dropped
+   term is large because the LP is free to change F a lot, and steps are rejected until the
+   trust region collapses.
+3. *Dual-gradient trust-region steps* (used). The certified bound at a policy is the value of
+   the certificate LP; its dual solution mu is a distribution over the states (the template's
+   view of the stationary distribution), and by the envelope theorem the bound's derivative
+   along hole k is mu . (dc/dH_k + D_k F). The dual comes free with the certificate LP. Each
+   iteration linearises the log of every certified bound, takes the best move inside a trust
+   region (a K-variable LP), certifies the trial policy, and accepts it only if the certified
+   objective improves with every requirement certified. The gradient only guides: soundness
+   rests on the certificates of the accepted policy, verified again on the chain Buffy
+   compiles for it.
+
+Two engineering points decide the run time. Each certificate LP over the scheduler's 3,360
+states with the rich template (378 terms, needed for flow 1's loss) takes about 15 s with HiGHS
+(primal or dual form, simplex or interior point; warm starts from the previous basis save at
+most a factor of 2), so a trial costs one LP per cost that can bind; requirements with ample
+slack keep their old certificate after a check. And a certificate's decay rate goes stale
+when the policy moves: the first trial at threshold 8 lowered flow 0's tail 57-fold in exact
+terms, but flow 1's loss certificate at the old rate read 1.3e-5 against an exact 7.0e-6. A
+requirement that fails by up to 3x is therefore refitted (rate search, stopping at the
+limit) before the trial is rejected.
+
 ## 4. What the prototype does not do yet
 
 - The verifier enumerates the module's reachable state space (built by Storm from the compiled
   JANI). The region-based symbolic encoding (Handelman/Farkas per guard region) is the next step;
   it is what lets certificates scale beyond enumeration and be parametric in a symbolic capacity.
 - Composition of module contracts and network-calculus envelopes is not started.
-- Holes are compile-time constants searched by grid; the bilinear policy/certificate alternation
-  is not implemented.
+- Discrete holes (a threshold, a buffer size, a policy variant) are compile-time constants
+  searched by enumeration; probability holes are searched by dual-gradient steps, a local
+  method (the joint problem is bilinear and the search can stop at a local optimum).

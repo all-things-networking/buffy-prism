@@ -71,6 +71,7 @@ class Spec:
     variants: list[dict] = field(default_factory=list)  # named assignments of the other holes
     template: dict = field(default_factory=dict)       # the [template] table as written
     derived: dict[str, str] = field(default_factory=dict)  # name -> expression over state
+    policy: dict = field(default_factory=dict)         # [policy]: probability holes (policy.py)
 
     def kernel(self, consts: dict, workdir: Path | None = None) -> Kernel:
         """Build the candidate's chain, lump it, and add the derived coordinates."""
@@ -100,6 +101,7 @@ class Spec:
             derived=d.get("derived", {}),
             variants=d.get("variant", []),
             template=t,
+            policy=d.get("policy", {}),
         )
 
 
@@ -121,6 +123,32 @@ def add_derived(k: Kernel, derived: dict[str, str]) -> None:
         v = np.broadcast_to(np.asarray(_eval(expr, k)), (k.n,)).astype(np.int64)
         k.vars[name] = v
         k.ranges[name] = (int(v.min()), int(v.max()))
+
+
+def cost_basis(k: Kernel, spec: Spec, cost: CostSpec, theta: float | None = None):
+    """The template certify_cost uses for `cost`: a grid template, or exponentials with the
+    tuned decay rate `theta` for the cost's target queue."""
+    if spec.template.get("kind") == "grid":
+        steps = {q: 1 for q in [cost.fine] if q}
+        return grid_basis(k, spec.template["grid"], steps, spec.modes,
+                          int(spec.template.get("grid_step", 2)))
+    target = cost.target()
+    split = cost.split_at(k)
+    others = [q for q in (cost.support or spec.queues) if q != target]
+    queues = [target] + others
+    # The target queue gets the full feature set; the other queues a support set (emptiness,
+    # a linear term, a few exponentials): they enter the target's value function only through
+    # how often the target is served. Extra region boundaries (`[template] splits`, for
+    # example a policy's threshold) apply to every queue.
+    support = spec.search.get("support_thetas", [0.3])
+    extra = {q: [int(_eval(x, k)) for x in xs]
+             for q, xs in spec.template.get("splits", {}).items()}
+    splits = {q: sorted(set(([split] if q == target else []) + extra.get(q, [])))
+              for q in queues}
+    return build_basis(k, queues, modes=spec.modes, thetas=spec.thetas,
+                       splits=splits, extra_thetas={target: [theta]} if theta else {},
+                       queue_thetas={q: support for q in others},
+                       knots={q: [0] for q in others})
 
 
 def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
@@ -145,9 +173,7 @@ def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
         return cert
     if spec.template.get("kind") == "grid":
         # Piecewise-linear template on a grid: no rates to tune, one LP per bound.
-        steps = {q: 1 for q in [cost.fine] if q}
-        basis = grid_basis(k, spec.template["grid"], steps, spec.modes,
-                           int(spec.template.get("grid_step", 2)))
+        basis = cost_basis(k, spec, cost)
         target = None if stop_below is None else stop_below * cost.per
         cert = certify(k.P, cost.vector(k), basis, cost.name, stop_below=target,
                        scale=1.0 / target if target and target > 0 else 1.0)
@@ -157,20 +183,9 @@ def certify_cost(k: Kernel, spec: Spec, cost: CostSpec, theta_start=None,
             cert.info = dict(cert.info, divided_by=cost.per)
         return cert
     target = cost.target()
-    split = cost.split_at(k)
-    others = [q for q in (cost.support or spec.queues) if q != target]
-    queues = [target] + others
-
-    # The target queue gets the full feature set; the other queues a support set (emptiness,
-    # a linear term, a few exponentials): they enter the target's value function only through
-    # how often the target is served.
-    support = spec.search.get("support_thetas", [0.3])
 
     def make_basis(th):
-        return build_basis(k, queues, modes=spec.modes, thetas=spec.thetas,
-                           splits={target: [split]}, extra_thetas={target: [th[target]]},
-                           queue_thetas={q: support for q in others},
-                           knots={q: [0] for q in others})
+        return cost_basis(k, spec, cost, th[target])
 
     start = {target: theta_start} if theta_start else None
     cert, _th = certify_tuned(k.P, cost.vector(k), make_basis, [target], cost.name,

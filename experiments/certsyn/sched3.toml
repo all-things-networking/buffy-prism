@@ -1,0 +1,52 @@
+# certsyn specification for models/sched3.buffy.
+# The scheduler sees each queue as short (below T) or long (T or more). Synthesise the four
+# probabilities of serving the bursty flow 0 when both queues are backlogged, one per cell,
+# such that both flows certifiably lose at most 1 packet in 100,000 and flow 0's backlog tail
+# P(q0 >= 20) is as small as possible. The threshold T is a discrete hole.
+
+program = "models/sched3.buffy"
+
+[holes]
+T = [8, 16, 24]
+
+[policy]
+holes = ["PSS", "PSL", "PLS", "PLL"]
+start = 0.75                   # the best single weight for sched2.buffy
+iterations = 40
+thetas = { loss0 = 0.17, loss1 = 0.26, tail0 = 0.39 }   # decay rates to start from (G1, P = 0.75)
+
+[template]
+queues = ["sched_ib0", "sched_ib1"]
+modes = ["on"]
+thetas = [0.05, 0.3, 1.0]
+
+[[cost]]
+name = "loss0"
+reward = "drops0"
+queue = "sched_ib0"
+per = 0.5
+
+[[cost]]
+name = "loss1"
+reward = "drops1"
+queue = "sched_ib1"
+per = 0.35
+
+[[cost]]
+name = "tail0"
+tail = "sched_ib0"
+at = 20
+
+[[require]]
+cost = "loss0"
+max = 1e-5
+
+[[require]]
+cost = "loss1"
+max = 1e-5
+
+[objective]
+minimise = "tail0"
+
+[search]
+support_thetas = [0.05, 0.1, 0.3, 0.5, 1.0]

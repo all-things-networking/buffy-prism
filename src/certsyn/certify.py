@@ -26,6 +26,8 @@ from scipy.optimize import linprog
 from .basis import Basis, orthonormalise
 
 EPS = np.finfo(float).eps
+MAX_SCALE = 1e9          # costs are magnified at most this much (a bound of 0 would ask for inf)
+DS_TIME_LIMIT = 120.0    # seconds of dual simplex before falling back to interior point
 
 
 @dataclass
@@ -78,14 +80,25 @@ def _solve_lp(D: np.ndarray, c: np.ndarray, rows: np.ndarray, bound: float):
     bounds = [(-bound, bound) if bound else (None, None)] * K + [(None, None)]
     # Dual simplex is fastest here; on a numerical breakdown, fall back to interior point.
     for method in ("highs-ds", "highs-ipm"):
-        res = linprog(obj, A_ub=A, b_ub=-c[rows], bounds=bounds, method=method)
-        if res.x is not None:
+        opts = {"time_limit": DS_TIME_LIMIT} if method == "highs-ds" else {}
+        res = linprog(obj, A_ub=A, b_ub=-c[rows], bounds=bounds, method=method, options=opts)
+        if res.status == 3 and bound is None:
+            # Reported unbounded, which a stochastic chain's LP cannot be (g >= E_pi c): a
+            # numerical artefact of a degenerate LP. Bounding the coefficients settles it;
+            # the bound is never active at a solution.
+            res = linprog(obj, A_ub=A, b_ub=-c[rows],
+                          bounds=[(-1e9, 1e9)] * K + [(None, None)], method=method,
+                          options=opts)
+        if res.x is not None and res.status == 0:
             break
     if res.x is None:
         raise RuntimeError(f"certificate LP failed: {res.message}")
     # A non-optimal but available point is still usable: any coefficients give a sound
-    # certificate once verified, only possibly a looser one.
-    return res.x[:K], float(res.x[-1])
+    # certificate once verified, only possibly a looser one. The duals of the rows form a
+    # distribution over the states (used for sensitivities; zero if unavailable).
+    marg = getattr(getattr(res, "ineqlin", None), "marginals", None)
+    mu = np.zeros(len(rows)) if marg is None else np.clip(-np.asarray(marg), 0.0, None)
+    return res.x[:K], float(res.x[-1]), mu
 
 
 def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cost",
@@ -125,7 +138,8 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
         try:
             while True:
                 rounds += 1
-                a, g_lp = _solve_lp(D, cs, active, None if len(active) == n else coeff_bound)
+                a, g_lp, mu_act = _solve_lp(D, cs, active,
+                                            None if len(active) == n else coeff_bound)
                 r = cs + D @ a
                 g_ver = float(r.max())
                 if g_ver <= g_lp + rel_tol * max(abs(g_lp), 1e-12) or rounds >= max_rounds \
@@ -145,7 +159,9 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
         a_unscaled = a / scale
         F = Phi @ a_unscaled
         g_cert, fp_err, _ = verify(P, c, F)
-        cand = (g_cert, g_lp / scale, a_unscaled, F, rounds, len(active), fp_err)
+        mu = np.zeros(n)
+        mu[active] = mu_act
+        cand = (g_cert, g_lp / scale, a_unscaled, F, rounds, len(active), fp_err, mu)
         if best is None or cand[0] < best[0]:
             best = cand
         # Next pass: rescale so that the certified value is about 1.
@@ -153,16 +169,16 @@ def certify(P: sp.csr_matrix, c: np.ndarray, basis: Basis, cost_name: str = "cos
             break
         if stop_below is not None and g_cert <= stop_below:
             break
-        scale = 1.0 / g_cert
+        scale = min(1.0 / g_cert, MAX_SCALE)
 
     if best is None:
         raise RuntimeError(failures[-1])
-    g_cert, g_lp, a, F, rounds, n_active, fp_err = best
+    g_cert, g_lp, a, F, rounds, n_active, fp_err, mu = best
     return Certificate(cost=cost_name, g=g_cert, g_lp=g_lp, coeffs=a,
                        names=[f"q{i}" for i in range(len(a))], F=F, rounds=rounds,
                        active_states=n_active, n_states=n, fp_error=fp_err,
                        seconds=time.time() - t0,
-                       info={"template_terms": basis.K, "template_rank": len(a)})
+                       info={"template_terms": basis.K, "template_rank": len(a), "dual": mu})
 
 
 def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
@@ -209,7 +225,7 @@ def certify_tuned(P: sp.csr_matrix, c: np.ndarray, make_basis, tune: list[str],
         th = dict(start or {q: np.sqrt(lo * hi) for q in tune})
         best = evaluate(th)
         if 0 < best.g < np.inf:
-            kw["scale"] = 1.0 / best.g          # later evaluations start at the right scale
+            kw["scale"] = min(1.0 / best.g, MAX_SCALE)   # later evaluations start at that scale
         for _ in range(sweeps):
             for q in tune:
                 xs = np.linspace(np.log(lo), np.log(hi), grid)
