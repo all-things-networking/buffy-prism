@@ -97,9 +97,21 @@ def one_weight_exact(ak, spec) -> dict:
     return {"P": best[0], "exact": best[1]}
 
 
+def unpause(events: list[dict]) -> list[dict]:
+    """Take out of the logged times any spell when the run was frozen. A `paused` event
+    {"at": s, "seconds_lost": d}, appended once the run has stopped, means that the events
+    before it logged after time s are d seconds late."""
+    for i, p in enumerate(events):
+        if p["event"] == "paused":
+            for e in events[:i]:
+                if e.get("seconds", 0) > p["at"]:
+                    e["seconds"] = round(e["seconds"] - p["seconds_lost"], 1)
+    return events
+
+
 def from_log(path: Path) -> dict:
     """A synthesis run recorded by `--log-dir` (one JSON event per line)."""
-    ev = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    ev = unpause([json.loads(line) for line in path.read_text().splitlines() if line.strip()])
     res = next(e for e in ev if e["event"] == "result")
     conf = next(e for e in ev if e["event"] == "confirm")
     aff = next(e for e in ev if e["event"] == "affine")
@@ -121,24 +133,30 @@ def run_one(args):
         return json.loads(cached.read_text())     # baselines and simulation already done
     prior = []
     if logged and logged.exists():
-        prior = [json.loads(x) for x in logged.read_text().splitlines() if x.strip()]
+        prior = unpause([json.loads(x) for x in logged.read_text().splitlines() if x.strip()])
     if any(e["event"] == "result" for e in prior):
         r = from_log(logged)
         ak = affine_kernel(spec.kernel, list(spec.policy["holes"]), {"T": T})
     else:
         # An interrupted run restarts from its last accepted policy (the trial in progress
-        # and any decay-rate refits are redone); the log keeps both parts.
+        # and any decay-rate refits are redone); the log keeps every part, with times
+        # counted from the first start. A `stopped` event records when a run was stopped.
         steps = [e for e in prior if e["event"] == "iterate"]
-        offset = steps[-1]["seconds"] if steps else 0.0
+        offset = max((e.get("seconds", 0.0) for e in prior), default=0.0)
         if steps:
             spec.policy["start"] = steps[-1]["policy"]
+            spec.policy["start_values"] = steps[-1]["certified"]
         lines = [json.dumps(e) for e in prior if e["event"] in ("iterate", "trial")]
         if steps:
             with open(logged, "a") as f:
                 f.write(json.dumps({"event": "resume", "policy": steps[-1]["policy"],
                                     "seconds": offset}) + "\n")
 
-        def log(line):
+        def log(line, shift=True):
+            e = json.loads(line)
+            if shift and "seconds" in e:
+                e["seconds"] = round(e["seconds"] + offset, 1)
+                line = json.dumps(e)
             lines.append(line)
             if logged:
                 with open(logged, "a") as f:
@@ -156,7 +174,8 @@ def run_one(args):
              "trials": [json.loads(x) for x in lines if '"trial"' in x]}
         if logged:
             log(json.dumps({"event": "result", **{k: r[k] for k in
-                            ("policy", "feasible", "certified", "seconds", "lps", "thetas")}}))
+                            ("policy", "feasible", "certified", "seconds", "lps", "thetas")}}),
+                shift=False)
             log(json.dumps({"event": "confirm",
                             "certified_on_compiled_chain": r["compiled_chain"]}))
     H = [r["policy"][h] for h in ak.holes]
@@ -166,6 +185,8 @@ def run_one(args):
            "history": [{k: h[k] for k in ("phase", "policy", "certified", "seconds")}
                        for h in r["history"]],
            "trials": len(r["trials"]),
+           "restarts": sum('"event": "resume"' in x
+                           for x in logged.read_text().splitlines()) if logged else 0,
            "accepted": sum(1 for t in r["trials"] if t.get("accepted"))}
     if baseline:
         t = time.time()
@@ -200,7 +221,7 @@ def report(rows, g1) -> str:
         "100,000 (certified). Objective: flow 0's tail P(q0 >= 20), certified.",
         "",
         "| T | synthesised (PSS, PSL, PLS, PLL) | certified tail | exact tail | "
-        "certified / exact | best of class (exact) | its tail | time |",
+        "certified / exact | best of class (exact) | its tail | time (with restarts) |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
@@ -238,7 +259,10 @@ def report(rows, g1) -> str:
     for r in rows:
         lines.append(f"- T = {r['T']}: {r['accepted']} accepted steps out of "
                      f"{r['lps']['trial_policies']} certified trial policies, "
-                     f"{r['lps']['refits']} decay-rate refits, {r['seconds'] / 60:.0f} min; "
+                     f"{r['lps']['refits']} decay-rate refits, "
+                     f"{r['lps'].get('repeats_skipped', 0)} repeated proposals skipped, "
+                     f"{r['seconds'] / 60:.0f} min including {r.get('restarts', 0)} "
+                     f"restarts from the last accepted policy; "
                      f"{r['states']} states in the affine model "
                      f"({r['compiled_chain'].get('states', r['states'])} reachable at the "
                      f"chosen policy); affine form checked to "

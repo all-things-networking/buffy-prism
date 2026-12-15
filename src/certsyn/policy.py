@@ -304,14 +304,15 @@ def _worst(g: dict, spec) -> float:
     return max(g[n] / lim for n, lim in spec.require.items())
 
 
-def _certify_one(k: Kernel, spec, cost, theta, prev_g: float | None = None) -> dict:
+def _certify_one(k: Kernel, spec, cost, theta, prev_g: float | None = None,
+                 compact: bool = False) -> dict:
     """One certificate LP for `cost` at decay rate `theta` (no tuning)."""
     from .certify import certify
     from .synth import cost_basis
     scale = 1.0 if not prev_g else min(1.0 / max(prev_g * cost.per, 1e-300), MAX_SCALE)
     try:
-        cert = certify(k.P, cost.vector(k), cost_basis(k, spec, cost, theta), cost.name,
-                       scale=scale)
+        cert = certify(k.P, cost.vector(k), cost_basis(k, spec, cost, theta, compact),
+                       cost.name, scale=scale)
     except RuntimeError:            # LP breakdown: no certificate from this rate
         return {"F": np.zeros(k.n), "g": float("inf"), "theta": theta,
                 "mu": np.zeros(k.n), "F_lp": np.zeros(k.n)}
@@ -345,18 +346,18 @@ def _refit(ak: AffineKernel, spec, H, name: str, entry: dict, limit: float) -> d
 
 
 def _lp_job(args):
-    k, spec, cost, theta, prev_g = args
-    return _certify_one(k, spec, cost, theta, prev_g)
+    k, spec, cost, theta, prev_g, *compact = args
+    return _certify_one(k, spec, cost, theta, prev_g, bool(compact and compact[0]))
 
 
 def _run_lps(k: Kernel, spec, jobs: list, workers: int) -> list[dict]:
-    """Certificate LPs (cost, decay rate, previous bound), in parallel processes when
-    `workers` > 1. Each LP is independent; the results come back in order."""
+    """Certificate LPs (cost, decay rate, previous bound[, compact template]), in parallel
+    processes when `workers` > 1. Each LP is independent; the results come back in order."""
     if workers <= 1 or len(jobs) <= 1:
-        return [_certify_one(k, spec, c, t, g) for c, t, g in jobs]
+        return [_lp_job((k, spec, *j)) for j in jobs]
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as ex:
-        return list(ex.map(_lp_job, [(k, spec, c, t, g) for c, t, g in jobs]))
+        return list(ex.map(_lp_job, [(k, spec, *j) for j in jobs]))
 
 
 def certify_all(ak: AffineKernel, spec, H, previous: dict | None = None,
@@ -392,6 +393,14 @@ def certify_all(ak: AffineKernel, spec, H, previous: dict | None = None,
             g_old, _e, _r = verify(k.P, c.vector(k), prev["F"])
             if g_old / c.per <= 0.1 * spec.require[c.name]:
                 out[c.name] = dict(prev, g=g_old / c.per)
+                continue
+        if c.name in spec.require and not prev["F"].any() and spec.template.get("splits"):
+            # No certificate yet: try the compact template first. A requirement with ample
+            # slack needs no tight bound, and its LP on the full template can stall the
+            # solver (flow 0's loss of 1e-11 at a 1e-5 limit).
+            compact = _run_lps(k, spec, [(c, th, prev["g"], True)], 1)[0]
+            if compact["g"] <= 0.1 * spec.require[c.name]:
+                out[c.name] = compact
                 continue
         jobs += [(c, t, prev["g"]) for t in thetas]
     for (c, _t, _g), e in zip(jobs, _run_lps(k, spec, jobs, workers)):
@@ -437,15 +446,25 @@ def synthesise_policy(spec, fixed: dict | None = None, log=print) -> dict:
     seeds = pol.get("thetas")
     if seeds:
         # Decay rates given in the spec: refit locally around them instead of a search.
+        # The guessed values only set each LP's scale; a poor guess (a tail of 1e-7 scaled
+        # as 1e-3) can stall the solver, so a restart passes the last certified values.
         zero = np.zeros(ak.n)
+        known = pol.get("start_values") or {}
         guess = {c.name: {"theta": seeds.get(c.name), "F": zero,
-                          "g": spec.require.get(c.name, 1e-3)} for c in spec.costs}
+                          "g": known.get(c.name) or spec.require.get(c.name, 1e-3)}
+                 for c in spec.costs}
         certs = certify_all(ak, spec, H, previous=guess, mode=pol.get("start_fit", "local"),
                             log=log)
     else:
         certs = certify_all(ak, spec, H, mode="quick", log=log)
     history = []
-    lps = {"trial_policies": 0, "refits": 0}
+    lps = {"trial_policies": 0, "refits": 0, "repeats_skipped": 0}
+    # A requirement that fails narrowly at the start (as when a run restarts from a policy
+    # reached with refitted rates) may only need its decay rate fitted to this policy.
+    for name, limit in spec.require.items():
+        if limit < certs[name]["g"] <= 3 * limit:
+            certs[name] = _refit(ak, spec, H, name, certs[name], limit)
+            lps["refits"] += 1
     costs = _costs(ak, spec)
     margins = {n: 1e-3 for n in spec.require}   # keep proposals just inside each limit
 
@@ -489,9 +508,17 @@ def synthesise_policy(spec, fixed: dict | None = None, log=print) -> dict:
         grads = grads_of(certs)
         accepted = False
         tr = trust
+        # Policies rejected under the current certificates. When a requirement caps the step,
+        # a smaller trust region proposes the same policy again, and certifying it again
+        # would give the same verdict: skip it.
+        rejected = set()
         while tr >= min_trust:
             Hn = sqp_step(ak, spec, certs, H, phase, tr, grads, margins)
             if Hn is None:
+                tr /= 2
+                continue
+            if tuple(Hn.tolist()) in rejected:
+                lps["repeats_skipped"] += 1
                 tr /= 2
                 continue
             trial = certify_all(ak, spec, Hn, previous=certs, mode="fixed", log=log)
@@ -513,6 +540,7 @@ def synthesise_policy(spec, fixed: dict | None = None, log=print) -> dict:
                 H, certs, accepted = Hn, trial, True
                 trust = min(2 * tr, 0.5)
                 break
+            rejected.add(tuple(Hn.tolist()))
             tr /= 2
         if accepted:
             refitted = False

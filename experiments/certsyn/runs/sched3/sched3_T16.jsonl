@@ -1,0 +1,29 @@
+{"event": "affine", "fixed": {"T": 16}, "states": 3360, "check_error": 2.4424906541753444e-15, "seconds": 12.3}
+{"event": "iterate", "fixed": {"T": 16}, "phase": 2, "policy": {"PSS": 0.75, "PSL": 0.75, "PLS": 0.75, "PLL": 0.75}, "certified": {"loss0": 6.741365481968077e-08, "loss1": 6.721149893858896e-06, "tail0": 0.0002633782913779512}, "seconds": 798.4}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.2, "policy": {"PSS": 0.95, "PSL": 0.6836, "PLS": 0.95, "PLL": 0.95}, "certified": {"loss0": 5.6618990624803967e-11, "loss1": 5.221767392331232e-06, "tail0": 3.3729860659056975e-06}, "accepted": true, "seconds": 3124.7}
+{"event": "iterate", "fixed": {"T": 16}, "phase": 2, "policy": {"PSS": 0.95, "PSL": 0.6836, "PLS": 0.95, "PLL": 0.95}, "certified": {"loss0": 5.6618990624803967e-11, "loss1": 5.221767392331232e-06, "tail0": 3.3729860659056975e-06}, "seconds": 3124.7, "trust": 0.4}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.4, "policy": {"PSS": 1.0, "PSL": 0.7443, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 5.654332362530292e-11, "loss1": 9.388033689016074e-06, "tail0": 6.112792986184797e-07}, "accepted": true, "seconds": 3571.4}
+{"event": "iterate", "fixed": {"T": 16}, "phase": 2, "policy": {"PSS": 1.0, "PSL": 0.7443, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 5.654332362530292e-11, "loss1": 9.388033689016074e-06, "tail0": 6.112792986184797e-07}, "seconds": 3571.4, "trust": 0.5}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.5, "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 5.654332362530292e-11, "loss1": 9.982199159456832e-06, "tail0": 5.433936411217427e-07}, "accepted": true, "seconds": 73419.1}
+{"event": "iterate", "fixed": {"T": 16}, "phase": 2, "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 5.654332362530292e-11, "loss1": 9.982199159456832e-06, "tail0": 5.433936411217427e-07}, "seconds": 73419.1, "trust": 0.5}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.5, "policy": {"PSS": 1.0, "PSL": 0.752, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 5.654332362530292e-11, "loss1": 9.989329873979346e-06, "tail0": 5.433936411217427e-07}, "accepted": false, "seconds": 74034.5}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.25, "policy": {"PSS": 1.0, "PSL": 0.752, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 5.654332362530292e-11, "loss1": 9.989329873979346e-06, "tail0": 5.433936411217427e-07}, "accepted": false, "seconds": 74571.5}
+{"event": "paused", "at": 4600, "seconds_lost": 68280, "note": "processes frozen with SIGSTOP from 15:17 MST 2026-12-14 to 10:15 MST 2026-12-15"}
+{"event": "stopped", "seconds": 6360, "note": "stopped to skip repeated trial policies; restarted"}
+{"event": "resume", "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "seconds": 5139.1}
+{"event": "affine", "fixed": {"T": 16}, "states": 3360, "check_error": 2.4424906541753444e-15, "seconds": 6372.0}
+{"event": "stopped", "seconds": 8685, "note": "stopped to refit narrowly failing requirements at the start; restarted"}
+{"event": "resume", "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "seconds": 8685}
+{"event": "affine", "fixed": {"T": 16}, "states": 3360, "check_error": 2.4424906541753444e-15, "seconds": 8696.6}
+{"event": "stopped", "seconds": 14135, "note": "start-fit LP stuck 90 min at a poorly guessed scale; stopped and restarted with the logged values as scale guesses"}
+{"event": "resume", "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "seconds": 14135}
+{"event": "affine", "fixed": {"T": 16}, "states": 3360, "check_error": 2.4424906541753444e-15, "seconds": 14146.5}
+{"event": "stopped", "seconds": 16011, "note": "start-fit LP (flow 0 loss, full template) stuck in HiGHS simplex past its time limit; restarted with compact certificates for requirements with slack"}
+{"event": "resume", "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "seconds": 16011}
+{"event": "affine", "fixed": {"T": 16}, "states": 3360, "check_error": 2.4424906541753444e-15, "seconds": 16024.1}
+{"event": "iterate", "fixed": {"T": 16}, "phase": 2, "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 3.5956991053049196e-10, "loss1": 9.981796494988166e-06, "tail0": 5.450346105421507e-07}, "seconds": 16418.7}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.2, "policy": {"PSS": 1.0, "PSL": 0.752, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 3.5956991053049196e-10, "loss1": 9.989200975667603e-06, "tail0": 5.450346105421507e-07}, "accepted": false, "seconds": 16737.2}
+{"event": "trial", "fixed": {"T": 16}, "trust": 0.2, "policy": {"PSS": 1.0, "PSL": 0.752, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 3.5956991053049196e-10, "loss1": 9.994514829462706e-06, "tail0": 5.450346105421507e-07}, "accepted": false, "seconds": 17887.0}
+{"event": "iterate", "fixed": {"T": 16}, "phase": 2, "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "certified": {"loss0": 3.5956991053049196e-10, "loss1": 9.981265310042791e-06, "tail0": 5.450346105421507e-07}, "seconds": 18282.8, "final": true}
+{"event": "result", "policy": {"PSS": 1.0, "PSL": 0.7519, "PLS": 1.0, "PLL": 1.0}, "feasible": true, "certified": {"loss0": 3.5956991053049196e-10, "loss1": 9.981265310042791e-06, "tail0": 5.450346105421507e-07}, "seconds": 18282.8, "lps": {"trial_policies": 7, "refits": 1, "repeats_skipped": 14}, "thetas": {"loss0": 0.17, "loss1": 0.26, "tail0": 0.39}}
+{"event": "confirm", "certified_on_compiled_chain": {"loss0": 3.5955427311059487e-10, "loss1": 9.981265330344013e-06, "tail0": 5.450346283057191e-07, "states": 3280}}

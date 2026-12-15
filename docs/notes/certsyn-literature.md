@@ -194,6 +194,17 @@ terms), and each LP then takes 2-5 minutes, so the LPs of one trial policy run i
 and decay rates are fitted once (`start_fit`, `refit`, `final_fit`). Region boundaries are
 mechanical to derive: they are the constants a guard compares a queue against.
 
+Near the optimum a requirement caps the step, so halving the trust region proposes the same
+policy again; certifying it again would give the same verdict, so the search skips any policy
+already rejected under the current certificates. A requirement that fails narrowly at the
+starting policy is refitted as at a trial; this matters when a run restarts from a policy it
+reached with refitted rates, where the spec's starting rates certify flow 1's loss at 1.01e-5
+against its 1e-5 limit. A requirement with no certificate yet is first certified on the
+compact template (no extra splits) and kept if that is under a tenth of its limit: at
+threshold 16, flow 0's loss (about 1e-11 against a 1e-5 limit) certifies at 3.6e-10 in 31 s
+on the compact template, while its LP on the full template ran in HiGHS's simplex for over
+an hour without finishing, past the 120 s time limit.
+
 ## 4. What the prototype does not do yet
 
 - The verifier enumerates the module's reachable state space (built by Storm from the compiled

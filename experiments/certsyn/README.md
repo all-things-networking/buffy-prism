@@ -53,6 +53,36 @@ are 4-11x loose once the ports are strongly coupled through the shared buffer (a
 and even an arbitrary function of the admission guard's own quantities is 3-4x loose. That
 is why the study stops at about 12,000 lumped states; see the design notes.
 
+**Policy synthesis for a scheduler** ([`results/sched3_policy.md`](results/sched3_policy.md)).
+The two-flow scheduler sees each queue only as short or long (below or at least a threshold
+T) and, when both are backlogged, serves flow 0 with a probability chosen per short/long
+cell: four probability holes, synthesised together with their certificates. Spec: both flows
+lose at most 1 packet in 100,000 (certified); minimise flow 0's certified tail P(q0 >= 20).
+
+| T | synthesised (PSS, PSL, PLS, PLL) | certified tail | exact tail | best policy in the class (exact) |
+|---|---|---|---|---|
+| 8 | (1, 0.578, 1, 1) | 1.15e-7 | 9.2e-8 | 8.5e-8 at (1, 0.601, 1, 1) |
+| 16 | (1, 0.752, 1, 1) | 5.45e-7 | 3.9e-7 | 3.6e-7 at (1, 0.759, 0.962, 1) |
+| 24 | (1, 0.747, 1, 1) | 1.80e-6 | 1.6e-6 | 1.3e-6 at (1, 0.755, 0.898, 1) |
+
+The synthesised rule always serves flow 0, except when flow 0's queue is short and flow 1's
+is long; there it serves flow 0 with probability 0.58-0.75, and that cell is where flow 1's
+loss limit binds (certified 9.98e-6 to 9.99e-6). Each certified tail is 1.12-1.39x the
+policy's exact tail and 1.35-1.51x the best policy in the class, found by exact grid search;
+in exact terms the synthesised policies are 1.09-1.21x from it. The best single weight
+(`sched2.buffy`) has an exact tail of 1.1e-4 (certified 3.6e-4): at T = 8 the four cells'
+certified tail is about 900 times below even that exact value. Every bound checks with the
+same value on the chain Buffy compiles for the chosen policy (3,280 reachable states).
+
+The template splits at the policy's threshold on both queues. Without those splits the
+certificates are 1.8-7.8x loose near good policies, and threshold 16's search ends at a
+certified tail of 4.7e-6 (7.8x its exact value) against 5.45e-7 with them. Each run took
+3.8-5.1 hours on a laptop (two LP workers per run, three runs at once), including two to
+four restarts from the last accepted policy, each redoing the start fit (two of threshold
+16's after solver stalls); each run was within 1.2x of its final certified tail after its
+first 71 minutes. The report regenerates in seconds from the recorded runs in
+`runs/sched3/`.
+
 ## How it works
 
 1. **Front end.** `buffyc-mc --target jani` compiles the program (holes passed as `-D NAME=v`);
@@ -99,6 +129,9 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/g1_gate.py            # full gate run (slow: simulation)
 .venv/bin/python experiments/certsyn/g1_gate.py --quick    # coarse
 .venv/bin/python experiments/certsyn/dt3_study.py          # switch sizing (about 20 min)
+.venv/bin/python experiments/certsyn/policy_study.py --log-dir experiments/certsyn/runs/sched3
+                                       # policy synthesis report from the recorded runs (seconds);
+                                       # with an empty --log-dir it synthesises anew (hours)
 .venv/bin/python tests/test_certsyn.py                     # unit tests
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
@@ -117,6 +150,10 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   count drops only where packets arrive, so the switch holds each rejected packet in its
   ingress buffer for one step, where the loss reward reads it; certsyn lumps those states
   away. Spec: ports 1 and 2 lose at most 2% of their packets (certified), smallest buffer M.
+- `models/sched3.buffy` + `sched3.toml`: the two-flow scheduler with a threshold `T` (a grid
+  hole: 8, 16, 24) and four probability holes `PSS`, `PSL`, `PLS`, `PLL`, the probability of
+  serving flow 0 in each short/long cell when both queues are backlogged. Spec as for
+  `sched2`. The template splits at `T` on both queues (`[template] splits`).
 
 ## Limits of the prototype
 
@@ -126,7 +163,13 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 - Compact certificates for strongly coupled shared state are open: the grid templates that
   make the switch tight grow with the state space, and their LP took over ten minutes for a
   single bound at 18,000 states.
-- Holes are compile-time constants searched on a grid, one coordinate at a time. Giving up on
-  a requirement after the coarse grid is a heuristic: it can reject a candidate whose
-  certificate refinement would have accepted, never accept a wrong one.
+- Discrete holes are compile-time constants searched on a grid, one coordinate at a time.
+  Giving up on a requirement after the coarse grid is a heuristic: it can reject a candidate
+  whose certificate refinement would have accepted, never accept a wrong one.
+- Probability holes must enter the chain affinely (one draw per step); the trust-region search
+  finds a local optimum of the certified objective, from one starting policy.
+- A certificate LP can break down: HiGHS's dual simplex has a 120 s limit before falling back
+  to interior point, yet one LP ran in simplex for over an hour, and a failed LP gives a valid
+  but useless bound (flow 1's loss read 8e-3, and 1.06e-5 at a neighbouring decay rate). This
+  only rejects a trial policy; there is no process-level timeout yet.
 - Certificates bound stationary (long-run) quantities of one module, not delays per packet.

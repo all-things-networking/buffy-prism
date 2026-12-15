@@ -125,9 +125,11 @@ def add_derived(k: Kernel, derived: dict[str, str]) -> None:
         k.ranges[name] = (int(v.min()), int(v.max()))
 
 
-def cost_basis(k: Kernel, spec: Spec, cost: CostSpec, theta: float | None = None):
+def cost_basis(k: Kernel, spec: Spec, cost: CostSpec, theta: float | None = None,
+               compact: bool = False):
     """The template certify_cost uses for `cost`: a grid template, or exponentials with the
-    tuned decay rate `theta` for the cost's target queue."""
+    tuned decay rate `theta` for the cost's target queue. `compact` leaves out the extra
+    region boundaries of `[template] splits` (a template about 3.5x smaller)."""
     if spec.template.get("kind") == "grid":
         steps = {q: 1 for q in [cost.fine] if q}
         return grid_basis(k, spec.template["grid"], steps, spec.modes,
@@ -141,8 +143,8 @@ def cost_basis(k: Kernel, spec: Spec, cost: CostSpec, theta: float | None = None
     # how often the target is served. Extra region boundaries (`[template] splits`, for
     # example a policy's threshold) apply to every queue.
     support = spec.search.get("support_thetas", [0.3])
-    extra = {q: [int(_eval(x, k)) for x in xs]
-             for q, xs in spec.template.get("splits", {}).items()}
+    extra = {} if compact else {q: [int(_eval(x, k)) for x in xs]
+                                for q, xs in spec.template.get("splits", {}).items()}
     splits = {q: sorted(set(([split] if q == target else []) + extra.get(q, [])))
               for q in queues}
     return build_basis(k, queues, modes=spec.modes, thetas=spec.thetas,
