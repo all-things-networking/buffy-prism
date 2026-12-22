@@ -158,6 +158,40 @@ def test_programs_with_a_clock_are_refused():
     assert Module(0.999 * P + 0.001 * np.eye(3), [1, 0, 0]).n == 3
 
 
+def test_programs_that_share_a_clock():
+    """Two programs that may send in one of three slots, or when their queue is long, against the
+    exact product chain from the same slots."""
+    text = (MODEL.parent / "edge_pace.buffy").read_text().replace("const B = 40;", "const B = 4;")
+    text = text.replace("const R = 1;", "const R = 2;").replace(
+        "(??SEND)", "(reg != 1 || backlog-p(ib0) >= 3)").replace(
+        "??REMEMBER", "reg = reg < R ? reg + 1 : 0;").replace(
+        "bernoulli(0.8) : bernoulli(0.2)", "bernoulli(0.6) : bernoulli(0.1)")
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "clock.buffy"
+        path.write_text(text)
+        k = build(path)
+    assert refused(ValueError, lambda: Module(k.P, k.var("edge_sent")))
+    m = Module(k.P, k.var("edge_sent"), k.var("edge_reg"))
+    P, sent = sp.kron(m.P, m.P, format="csr").T.tocsr(), (m.sent[:, None] + m.sent).ravel()
+    for ahead in (0, 1, 2):
+        x = np.zeros((61, len(sent)))
+        x[0] = ((m.clock[:, None] == 0) & (m.clock == ahead)).ravel()
+        x /= x.sum()
+        mean = np.zeros(61)
+        for step in range(1500):
+            y, x = (P @ x.T).T, np.zeros_like(x)
+            for D in range(3):
+                np.add.at(x, np.clip(np.arange(61) + D - 1, 0, 60), y * (sent == D))
+            mean += x.sum(axis=1) * (step >= 1497) / 3
+        exact = mean[::-1].cumsum()[::-1]
+        link = Link([(m, 1, 0), (m, 1, ahead)], 1, most=20)
+        print(f"  {ahead} ahead: " + ", ".join(
+            f"b {b}: {exact[b]:.2e} within {link.low[b]:.2e} to {link.high[b]:.2e}" for b in (1, 4)))
+        assert (link.low[1:15] <= exact[1:15] * (1 + 1e-6)).all()
+        assert (link.high[1:15] >= exact[1:15] * (1 - 1e-6)).all()
+        assert (link.high[1:15] < 3 * exact[1:15]).all()
+
+
 def cycle(length: int, busy: int, packets: int) -> tuple[np.ndarray, np.ndarray]:
     """Send `packets` in each of `busy` steps of a cycle, which sometimes takes one step more."""
     P, sent = np.zeros((length + 1, length + 1)), np.zeros(length + 1, int)
