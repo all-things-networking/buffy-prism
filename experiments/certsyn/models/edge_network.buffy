@@ -1,0 +1,43 @@
+// Two copies of the scheduler of edge.buffy feed one link that sends one packet per step, as one
+// Buffy program. It is small enough to list all its states, and checks certsyn.compose.
+
+const B = 1;
+const M = 40;
+
+edge(buffer ib0, buffer ib1, buffer up, buffer local1) {
+    if (backlog-p(ib0) > 0) {
+        move-p(ib0, up, 1);
+    } else {
+        move-p(ib1, local1, 1);
+    }
+}
+
+link(buffer in0, buffer in1, buffer out) {
+    if (backlog-p(in0) > 0) {
+        move-p(in0, out, 1);
+    } else {
+        move-p(in1, out, 1);
+    }
+}
+
+network {
+    instance e0 : edge;
+    instance e1 : edge;
+    instance l : link;
+    capacity e0.ib0 = B;
+    capacity e0.ib1 = B;
+    capacity e1.ib0 = B;
+    capacity e1.ib1 = B;
+    capacity l.in0 = M;
+    capacity l.in1 = M;
+    phase on0 = 0 ~ on0 == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    phase on1 = 0 ~ on1 == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic e0.ib0 ~ on0 == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic e1.ib0 ~ on1 == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic e0.ib1 ~ bernoulli(0.35);
+    traffic e1.ib1 ~ bernoulli(0.35);
+    connect e0.up -> l.in0;
+    connect e1.up -> l.in1;
+}
+
+reward drops: drops-p(e0.ib0);

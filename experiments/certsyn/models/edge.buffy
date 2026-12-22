@@ -1,0 +1,29 @@
+// An edge switch for compositional proofs (certsyn.compose): the two-flow scheduler of
+// sched_sketch.buffy. Flow 0 leaves towards a shared link, and `sent` says whether a packet of
+// flow 0 left in the last step. Flow 1 stays local. The gap ??SEE says when flow 0 goes first.
+
+const B = 40;
+
+edge(buffer ib0, buffer ib1, buffer up, buffer local1) {
+    global int<0..1> sent = 0;
+    local int first;
+    first = (??SEE) ? 1 : 0;
+    if (backlog-p(ib0) > 0 && (backlog-p(ib1) == 0 || first == 1)) {
+        move-p(ib0, up, 1);
+        sent = 1;
+    } else {
+        move-p(ib1, local1, 1);
+        sent = 0;
+    }
+}
+
+network {
+    capacity edge.ib0 = B;
+    capacity edge.ib1 = B;
+    phase on = 0 ~ on == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic edge.ib0 ~ on == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic edge.ib1 ~ bernoulli(0.35);
+}
+
+reward drops0: drops-p(edge.ib0);
+reward drops1: drops-p(edge.ib1);

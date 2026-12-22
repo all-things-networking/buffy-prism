@@ -1,0 +1,131 @@
+"""Tests of proofs for networks (src/certsyn/compose.py). Run with BUFFYC set:
+python tests/test_compose.py"""
+
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import scipy.sparse as sp
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "certsyn")]
+
+from certsyn.analysis import stationary  # noqa: E402
+from certsyn.compose import Link, Module  # noqa: E402
+from certsyn.model import build  # noqa: E402
+
+MODEL = ROOT / "experiments" / "certsyn" / "models" / "edge.buffy"
+
+
+def edge(condition: str, size: int) -> tuple[Module, object]:
+    text = MODEL.read_text().replace("??SEE", condition).replace("B = 40", f"B = {size}")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "edge.buffy"
+        p.write_text(text)
+        k = build(p)
+    return Module(k.P, k.var("edge_sent")), k
+
+
+def tails(modules, rate, cap):
+    """P(q >= b) for every b, from the product chain with a link queue of `cap` packets."""
+    P, d = sp.identity(1, format="csr"), np.zeros(1, int)
+    for m in modules:
+        P, d = sp.kron(P, m.P, format="csr"), (d[:, None] + m.sent).ravel()
+    x, T = np.zeros((cap + 1, len(d))), P.T.tocsr()
+    x[0] = 1 / len(d)
+    to = [np.clip(np.arange(cap + 1) + D - rate, 0, cap) for D in range(d.max() + 1)]
+    for _ in range(20_000):
+        y, new = (T @ x.T).T, np.zeros_like(x)
+        for D, t in enumerate(to):
+            np.add.at(new, t, y * (d == D))
+        done, x = np.abs(new - x).sum() < 1e-13, new
+        if done:
+            break
+    return x.sum(axis=1)[::-1].cumsum()[::-1]
+
+
+def test_stationary_distribution_is_bounded_entry_by_entry():
+    for condition in ("true", "backlog-p(ib0) >= 6 || backlog-p(ib1) < 6"):
+        m, k = edge(condition, 40)
+        x = np.bincount(m.part, stationary(k.P)[0])
+        big = x > 1e-10
+        print(f"  {k.n} states, {m.n} after merging")
+        assert (m.pi[big] >= x[big] * (1 - 1e-6)).all() and m.pi.sum() < 1 + 1e-6
+
+
+def test_windows_by_enumeration():
+    m, _ = edge("backlog-p(ib1) == 0", 1)
+    P, f = m.P.toarray(), m.windows(4)
+    want = {}
+    paths = {(s,): m.pi[s] for s in range(m.n)}
+    for n in range(4):
+        for path, p in paths.items():
+            sent = [m.sent[s] for s in path]
+            key = n, sent[0], sum(sent)
+            want[key] = want.get(key, 0) + p
+        paths = {(*path, s): p * P[path[-1], s] for path, p in paths.items()
+                 for s in np.flatnonzero(P[path[-1]])}
+    for (n, j, k), p in want.items():
+        assert abs(f[n, j, k] - p) < 1e-12
+    assert abs(f.sum() - sum(want.values())) < 1e-10
+
+
+def test_bounds_hold_on_the_product_chain():
+    first, _ = edge("true", 2)
+    last, _ = edge("backlog-p(ib1) == 0", 2)
+    source = Module(np.array([[0.7, 0.3], [0.2, 0.8]]), [0, 1])
+    double = Module(np.array([[0.9, 0.1], [0.8, 0.2]]), [0, 2])
+    for modules, rate in (([first] * 3, 2), ([first, last, source], 2), ([double, last], 1)):
+        groups = [(m, modules.count(m)) for m in dict.fromkeys(modules)]
+        exact = tails(modules, rate, 400 if rate == 1 else 80)
+        for horizon in (15, 250):
+            link = Link(groups, rate, most=40, horizon=horizon)
+            print(f"  rate {rate}, windows up to {horizon}: " + ", ".join(
+                f"b {b}: {link.low[b] / exact[b]:.2f} to {link.high[b] / exact[b]:.2f}"
+                for b in (1, 4, 16, 32)) + f" times the exact {exact[1]:.1e} to {exact[32]:.1e}")
+            assert (link.low[1:33] <= exact[1:33] * (1 + 1e-6)).all()
+            assert (link.high[1:33] >= exact[1:33] * (1 - 1e-6)).all()
+        assert (link.high[1:33] < 2 * exact[1:33]).all()
+
+
+def test_whole_network_in_buffy():
+    """Buffy compiles two programs and the link as one chain. A packet enters the link's buffers
+    at the end of a step, so they hold q and the last step's arrivals."""
+    k = build(MODEL.parent / "edge_network.buffy")
+    x, held = stationary(k.P)[0], k.var("l_in0") + k.var("l_in1")
+    m, _ = edge("true", 1)
+    link = Link([(m, 2)], 1, most=20)
+    exact = tails([m, m], 1, 80)
+    for b in (1, 2, 4, 8, 12):
+        net = x[held >= b + 1].sum()
+        assert abs(net - exact[b]) < 1e-9 and link.low[b] < net < link.high[b] < 1.6 * net
+
+
+def test_queue_recursion_by_simulation():
+    """Three copies of the program and the link, by hand, against the bound."""
+    rng, runs, steps = np.random.default_rng(0), 4000, 3000
+    q, on, link, over = np.zeros((2, runs, 3), int), np.zeros((runs, 3), bool), np.zeros(runs, int), 0
+    for t in range(steps):
+        on = rng.random(on.shape) < np.where(on, 0.8, 0.2)
+        r = rng.random(on.shape)
+        q[0] += np.where(on, (r < 0.6).astype(int) + (r < 0.3), r < 0.1)
+        q[1] += rng.random(on.shape) < 0.35
+        q = np.minimum(q, 40)
+        sent = q[0] > 0
+        q[0] -= sent
+        q[1] -= ~sent & (q[1] > 0)
+        link = np.maximum(link + sent.sum(axis=1) - 2, 0)
+        if t >= 500:
+            over += np.array([(link >= b).sum() for b in (5, 10, 15)])
+    link = Link([(edge("true", 40)[0], 3)], 2, most=20)
+    for b, x in zip((5, 10, 15), over / runs / (steps - 500)):
+        print(f"  b {b}: simulated {x:.3e}, proved {link.low[b]:.3e} to {link.high[b]:.3e}")
+        assert link.low[b] < x < link.high[b] < 1.5 * x
+
+
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name, flush=True)
