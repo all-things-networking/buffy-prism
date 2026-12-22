@@ -18,7 +18,7 @@ a checker for the certificates that is itself verified in Lean.
 | traffic that changes | `range_study.py` | `ranges.json` |
 | many equal ports | `ports_study.py` | `ports.json` |
 | two classes of ports | `classes_study.py` | `classes.json` |
-| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py` | `network.json`, `pacing.json`, `clock.json` |
+| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json` |
 | template proofs on large queues | `large_queues.py` | `large_queues.json` |
 | proofs checked by a verified checker | `exact_study.py` | `exact.json` |
 | the search without its scores | `ablation.py` | `ablation.json` |
@@ -545,6 +545,23 @@ A clock gives a chain a period, and then the switches are independent only for a
 clock. The contract has one distribution per phase, and the bounds are averages over the phases.
 `compose.py` refuses a program with a period if it is not told which variable is the clock.
 
+**The loss of the whole network.** With the same arrivals, a link that can keep K packets never holds
+more than a link with unlimited space. If it loses l packets in a step, the unlimited link holds at
+least K + l, and l is at most the arrivals of one step minus the rate. The packets lost per step
+are therefore at most the sum of P(queue ≥ K + j) over those j, and all of these are proved above.
+[`network_loss.py`](../../experiments/certsyn/network_loss.py) adds the loss at the switches. It
+finds the smallest K for which flow 0 is proved to lose at most one packet in 100,000 in all:
+
+| scheduler | loss at the switch | K for 8 switches | K for 16 switches | K for 32 switches |
+|---|---|---|---|---|
+| synthesised, without a register | 6.8 × 10⁻⁶ | 22 | 17 | 13 |
+| synthesised, with a register | 9.8 × 10⁻⁶ | 6 | 6 | 8 |
+| synthesised, with a clock | 7.1 × 10⁻⁶ | 2 | 1 | 0 |
+
+The bound at the link is loose in some cases and tight in others. In a simulation of eight switches with a register
+and K = 3, the link loses 2.8 × 10⁻⁷ of the packets, and the bound is 2.3 × 10⁻⁶. With 32 switches
+that take turns, a link that keeps nothing loses 3.0 × 10⁻⁷, and the bound is 3.2 × 10⁻⁷.
+
 **Related work.** Bounds that treat each source separately and multiply exponential moments are the
 subject of stochastic network calculus. The last column of the first table is a bound of this kind,
 which adds up all windows. Such bounds are known to be loose for bursty flows, and martingales give
@@ -671,5 +688,5 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   and for hardware with one bit per queue are checked in floating point, with bounds on the
   rounding errors.
 - The bound for a shared link assumes that the switches are independent, given the phase of a clock if
-  they share one, and that packets reach the link in the step in which they are sent. The link's own
-  losses are not modelled. The bound is on the backlog of a link with unlimited buffer.
+  they share one, and that packets reach the link in the step in which they are sent. Packets that the
+  link loses are gone. Senders that repeat them or slow down are not modelled.

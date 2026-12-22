@@ -332,6 +332,17 @@ class Link:
         ok = self.high <= chance
         return int(ok.argmax()) if ok.any() else None
 
+    def lost(self, room: int) -> float:
+        """An upper bound on the packets lost per step at a link that can keep `room` packets.
+
+        With the same arrivals, this link never holds more than one with unlimited space. If it loses
+        l packets in a step, the other one then holds at least room + l, and l is at most the
+        arrivals of one step minus the rate. So E l <= sum_j P(q >= room + j) over those j."""
+        most = sum(n * a.most for a, n, _ in self.modules) - self.rate
+        if room + most >= len(self.high):
+            raise ValueError("the bounds do not reach that far")
+        return float(self.high[room + 1:room + most + 1].sum()) * (1 + 1e-12)
+
     def needed(self, chance: float) -> int:
         """Proved: P(q >= b) > chance for every smaller b > 0."""
         ok = self.low <= chance

@@ -177,6 +177,7 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 | 8 switches that share a link | a scheduler that paces its packets needs 6 packets of link buffer for an overflow chance of 10⁻⁶. The best one without a register needs 28, and "flow 0 first" 55 |
 | 16 and 32 such switches | the same scheduler needs 7 and 10 packets, which is proved to be the least for independent programs that do not count slots of a clock |
 | the same switches with a common clock | they take turns and need 5 (8 switches), 3 (16) and 2 (32) packets |
+| loss of the whole network, 8 switches | flow 0 loses at most 1 packet in 100,000 at the switches and the link together, with room for 6 packets at the link, or 2 with a common clock |
 | certificates checked by a program that Lean has verified | 22 proofs, for chains of up to 416,185 states |
 
 ## How it works
@@ -230,7 +231,8 @@ eight packets or more, and heavier traffic, the better condition is worth one st
    the states.
 10. **Networks** (`src/certsyn/compose.py`). The contract of a program is the distribution of the
    packets it sends in every window of time. The contracts of several independent switches give
-   lower and upper bounds on the backlog of a link they share, without a chain of the network.
+   lower and upper bounds on the backlog of a link they share, and an upper bound on its losses,
+   without a chain of the network.
    Switches may share a clock and take turns.
 11. **Exact checks** (`src/certsyn/exact.py`, [`lean/Certificate.lean`](../../lean/Certificate.lean)).
    Storm lists a chain with exact fractions, and a checker written in Lean tests the certificate
@@ -274,6 +276,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/network_study.py      # the scheduler of switches that share a link
 .venv/bin/python experiments/certsyn/pacing_study.py       # the same with a register
 .venv/bin/python experiments/certsyn/clock_study.py        # the same with a common clock
+.venv/bin/python experiments/certsyn/network_loss.py       # losses at the switches and the link
 .venv/bin/python experiments/certsyn/large_queues.py       # template proofs on large queues
 .venv/bin/python experiments/certsyn/ablation.py           # the guided search against a random one
 .venv/bin/python experiments/certsyn/exact_study.py        # the checker verified in Lean (needs Lean 4)

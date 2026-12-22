@@ -18,8 +18,10 @@ from certsyn.model import build  # noqa: E402
 MODEL = ROOT / "experiments" / "certsyn" / "models" / "edge.buffy"
 
 
-def edge(condition: str, size: int) -> tuple[Module, object]:
+def edge(condition: str, size: int, calm: bool = False) -> tuple[Module, object]:
     text = MODEL.read_text().replace("??SEE", condition).replace("B = 40", f"B = {size}")
+    if calm:
+        text = text.replace("bernoulli(0.8) : bernoulli(0.2)", "bernoulli(0.6) : bernoulli(0.1)")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "edge.buffy"
         p.write_text(text)
@@ -160,6 +162,23 @@ def test_programs_with_a_clock_are_refused():
     assert refused(ValueError, lambda: Link([(clocked, 2)], 2))
     both = [Link([(clocked, 2, 0), (clocked, 2, z)], 3, most=5) for z in (0, 1)]
     assert abs(both[0].high[1] - 0.6 ** 4 / 2) < 1e-6 and both[1].high[1] < 1e-6
+
+
+def test_losses_at_the_link():
+    """Links with little space against the exact chain of two switches and the link."""
+    for condition in ("true", "backlog-p(ib0) >= 2 || backlog-p(ib1) < 2"):
+        m, _ = edge(condition, 3, calm=True)
+        link = Link([(m, 2)], 1, most=20)
+        P, sent = sp.kron(m.P, m.P, format="csr").T.tocsr(), (m.sent[:, None] + m.sent).ravel()
+        for room in (2, 5, 10):
+            x = np.full((room + 1, len(sent)), 1 / (room + 1) / len(sent))
+            for _ in range(1000):
+                y, x = (P @ x.T).T, np.zeros_like(x)
+                for D in range(3):
+                    np.add.at(x, np.clip(np.arange(room + 1) + D - 1, 0, room), y * (sent == D))
+            exact = float(y[room][sent == 2].sum())       # full, and two packets for one place
+            print(f"  room for {room}: {exact:.3e} lost per step, proved {link.lost(room):.3e}")
+            assert exact <= link.lost(room) < 8 * exact
 
 
 def test_extreme_programs():
