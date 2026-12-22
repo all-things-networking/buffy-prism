@@ -586,6 +586,25 @@ at least m minus its rate minus K packets. With one packet of room less, this al
 2 in 100,000. For 16 and 32 switches, the proved losses are also within 1% of the least
 possible loss with the same K.
 
+These programs are fitted to the modelled traffic. If both flows send more or less than that, the
+losses of flow 0 (in all, proved) and flow 1 (at the switch) are:
+
+| traffic | 8 switches | 16 switches | 32 switches |
+|---|---|---|---|
+| 0.90x | 8.0 × 10⁻⁸ and 5.9 × 10⁻¹¹ | 4.0 × 10⁻⁷ and 3.6 × 10⁻¹⁰ | 4.2 × 10⁻⁷ and 1.5 × 10⁻⁹ |
+| 0.95x | 4.7 × 10⁻⁷ and 9.2 × 10⁻⁹ | 8.9 × 10⁻⁷ and 3.2 × 10⁻⁸ | 1.4 × 10⁻⁶ and 8.5 × 10⁻⁸ |
+| 1.00x | 5.4 × 10⁻⁶ and 8.0 × 10⁻⁷ | 2.0 × 10⁻⁶ and 1.8 × 10⁻⁶ | 4.3 × 10⁻⁶ and 3.4 × 10⁻⁶ |
+| 1.02x | 2.4 × 10⁻⁵ and 4.1 × 10⁻⁶ | 2.7 × 10⁻⁶ and 7.5 × 10⁻⁶ | 6.5 × 10⁻⁶ and 1.3 × 10⁻⁵ |
+| 1.05x | 2.8 × 10⁻⁴ and 3.8 × 10⁻⁵ | 6.0 × 10⁻⁶ and 5.9 × 10⁻⁵ | 1.3 × 10⁻⁵ and 8.7 × 10⁻⁵ |
+| 1.10x | 1.1 × 10⁻² and 9.8 × 10⁻⁴ | 4.9 × 10⁻⁴ and 1.3 × 10⁻³ | 5.2 × 10⁻⁵ and 1.5 × 10⁻³ |
+
+Both limits hold with 5% and 10% less traffic. With 2% more, both are proved only for 16 switches, and
+with 5% more, flow 1 is above its limit in all three. A value iteration over one switch shows what is
+possible at all: with 5% more traffic, some scheduler keeps the two losses at the switch below 10⁻⁵,
+and with 10% more, every scheduler loses at least 4.7 × 10⁻⁵ of one flow, because the queues of the
+switch are too short. A program for a range of traffic, as in section 8, would have to be searched for
+at its upper end.
+
 **Related work.** Bounds that treat each source separately and multiply exponential moments are the
 subject of stochastic network calculus. The last column of the first table is a bound of this kind,
 which adds up all windows. Such bounds are known to be loose for bursty flows, and martingales give

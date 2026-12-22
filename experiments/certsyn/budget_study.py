@@ -5,8 +5,9 @@
 Flow 0 may lose at most 1 in 100,000 packets in the whole network, wherever it loses them, and flow 1
 as many at its switch. The search moves the thresholds of the scheduler with a register
 (pacing_study.py) to find the smallest link buffer for which this is proved. A program that sends
-more evenly loses more packets at the switch and fewer at the link. The results go to
-results/budget.json and results/edge_budget_*.buffy.
+more evenly loses more packets at the switch and fewer at the link. The finished programs are then
+evaluated with less and with more traffic than the model has (`--load` does only this). The results
+go to results/budget.json and results/edge_budget_*.buffy.
 """
 
 import argparse
@@ -16,6 +17,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
 from large_search import RESULTS, say
 from network_study import LOSS, RATES, average
 from pacing_study import MODEL, OUT, SIZE, steps, text
@@ -44,6 +46,76 @@ def evaluate(job) -> dict:
     return out | {"buffer": room, "total": total[room or 0], "less": total[max((room or 0) - 1, 0)]}
 
 
+LOADS = (0.9, 0.95, 1.0, 1.02, 1.05, 1.1)
+ARRIVALS = (("{0: 0.4, 1: 0.3, 2: 0.3}",
+             lambda f: f"{{0: {1 - .6 * f:.6f}, 1: {.3 * f:.6f}, 2: {.3 * f:.6f}}}"),
+            ("bernoulli(0.1)", lambda f: f"bernoulli({.1 * f:.6f})"),
+            ("bernoulli(0.35)", lambda f: f"bernoulli({.35 * f:.6f})"))
+
+
+def under_load(job) -> list:
+    """The losses of flow 0 (in all, at most) and flow 1 if both send f times the modelled traffic."""
+    n, r, f = job
+    s = (RESULTS / f"edge_budget_{n}x{r['rate']}.buffy").read_text()
+    for old, new in ARRIVALS:
+        if s.count(old) != 1:
+            raise ValueError(f"expected one {old}")
+        s = s.replace(old, new(f))
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "edge.buffy"
+        p.write_text(s)
+        k = build(p)
+    first = [average(k.P, k.rewards[q]) / (a * f) for q, a in RATES.items()]
+    link = Link([(Module(k.P, k.var("edge_sent")), int(n))], r["rate"], most=80, longer=1e-7)
+    return [f, first[0] + link.lost(r["buffer"]) / (int(n) * RATES["drops0"] * f), first[1]]
+
+
+def any_scheduler(f: float, weight: float, serve0=None, tol: float = 2e-9) -> tuple[float, float]:
+    """Bounds on the least long-run weight * (loss of flow 0) + (1 - weight) * (loss of flow 1) at
+    one switch with f times the traffic, over all schedulers that serve at most one packet per step.
+
+    This value iteration is written by hand and does not use the Buffy file. `serve0` fixes the
+    scheduler instead, by a table over the two queue lengths."""
+    i, one = np.arange(SIZE + 1), np.maximum(np.arange(SIZE + 1) - 1, 0)
+
+    def arrive(law):
+        """What a queue holds after the arrivals, and the packets it is expected to lose."""
+        M, lost = np.zeros((SIZE + 1, SIZE + 1)), np.zeros(SIZE + 1)
+        for k, p in law.items():
+            np.add.at(M, (i, np.minimum(i + k, SIZE)), p)
+            lost += p * np.maximum(i + k - SIZE, 0)
+        return M, lost
+    calm, burst = arrive({0: 1 - .1 * f, 1: .1 * f}), arrive({0: 1 - .6 * f, 1: .3 * f, 2: .3 * f})
+    M1, lost1 = arrive({0: 1 - .35 * f, 1: .35 * f})
+    cost = [weight * lost[:, None] / (RATES["drops0"] * f)
+            + (1 - weight) * lost1[None, :] / (RATES["drops1"] * f) for _, lost in (calm, burst)]
+    V = np.zeros((2, SIZE + 1, SIZE + 1))
+    for _ in range(20000):
+        zero, first = V[:, one, :], V[:, :, one]
+        W = np.minimum(np.minimum(zero, first), V) if serve0 is None else np.where(serve0, zero, first)
+        E = [cost[on] + M @ W[on] @ M1.T for on, (M, _) in enumerate((calm, burst))]
+        T = np.stack([.8 * E[0] + .2 * E[1], .2 * E[0] + .8 * E[1]])      # the phase moves first
+        low, high = float((T - V).min()), float((T - V).max())
+        V = T - T[0, 0, 0]
+        if high - low < tol:
+            break
+    return low, high
+
+
+def loads(jobs: int):
+    out = json.loads((RESULTS / "budget.json").read_text())
+    everyone = [[f, max(any_scheduler(f, w)[0] for w in (.4, .5, .6, .7))] for f in LOADS]
+    for f, x in everyone:
+        say(f"  {f} times the traffic: every scheduler loses at least {x:.2e} of one flow")
+    with ProcessPoolExecutor(jobs) as pool:
+        for n, r in out.items():
+            r["any scheduler"] = everyone
+            r["loads"] = list(pool.map(under_load, [(n, r, f) for f in LOADS]))
+            for f, zero, one in r["loads"]:
+                say(f"  {n} switches, {f} times the traffic: flow 0 at most {zero:.2e}, flow 1 {one:.2e}")
+    (RESULTS / "budget.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 def needed(n: int, rate: int) -> tuple[int, float]:
     """The smallest link buffer for which any independent programs without a period could keep the
     limit, and the least share of packets that they lose with it. Each switch may lose up to n times
@@ -62,7 +134,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--seconds", type=float, default=400, help="limit per network")
+    ap.add_argument("--load", action="store_true", help="only less and more traffic")
     a = ap.parse_args()
+    if a.load:
+        return loads(a.jobs)
     out, start = {}, tuple(json.loads(OUT.read_text())["steps"]["thresholds"])
     with ProcessPoolExecutor(a.jobs) as pool:
         for n, rate in ((8, 5), (16, 10), (32, 20)):
@@ -90,6 +165,7 @@ def main():
                 f"// Written by certsyn from {MODEL.name} for {n} switches that share a link of "
                 f"{rate} packets per step.\n\n" + body[body.index("const B"):])
     (RESULTS / "budget.json").write_text(json.dumps(out, indent=1) + "\n")
+    loads(a.jobs)
 
 
 if __name__ == "__main__":
