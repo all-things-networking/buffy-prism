@@ -113,6 +113,8 @@ class Module:
         With 0 a frequent state, pi(s) / pi(0) is the smallest v >= 0 with
         v(s) = P(0, s) + sum_{r != 0} v(r) P(r, s). Every v that is at least the right-hand side
         is above it, and every bounded w that is at most the right-hand side is below it."""
+        if self.n == 1:
+            return np.ones(1)
         x = np.full(self.n, 1 / self.n)
         T = self.P.T.tocsr()
         for _ in range(500):
@@ -169,6 +171,8 @@ class Module:
             A, G = self.P @ sp.diags(np.exp(theta * self.sent)), np.ones(self.n)
             for _ in range(20_000):
                 new = A @ G
+                if not G.min() > 0 or not np.isfinite(new).all():
+                    raise OverflowError("theta is too large for this program")
                 r = new / G
                 if r.max() / r.min() < 1 + 1e-7:
                     break
@@ -177,7 +181,7 @@ class Module:
             G = G / G.min()
             m = float((A @ G / G).max()) * (1 + 2 * self.slip)
             if not (np.isfinite(m) and np.isfinite(G).all()):
-                raise OverflowError("theta is too large for this program")
+                raise OverflowError("no bound on the growth")
             self._growth[theta] = log(m), G
         return self._growth[theta]
 
@@ -206,6 +210,8 @@ class Link:
 
     def __init__(self, modules, rate: int, most: int = 200, horizon: int | None = None,
                  longer: float = 1e-8):
+        if any(a.phases > 1 and not ahead for a, _, *ahead in modules):
+            raise ValueError("say how far the clock of each program is ahead")
         self.modules = modules = [(a, n, *(ahead or [0])) for a, n, *ahead in modules]
         self.rate, self.horizon = rate, horizon or 125
         self.phases = self._phases()
@@ -255,7 +261,12 @@ class Link:
     def _theta(self) -> float:
         """A tilt that makes the interesting totals likely, for the accuracy of the transform."""
         t = 1.0
-        while self._spare(t) < 0 and t > 1e-3:
+        while t > 1e-3:
+            try:
+                if self._spare(t) >= 0:
+                    break
+            except OverflowError:                           # long bursts of many packets
+                pass
             t /= 1.2
         return t
 
@@ -328,8 +339,8 @@ class Link:
 
 
 def least(sends, rate: int, chance: float) -> int:
-    """No independent programs without a common clock need less buffer than this at a link of `rate`
-    packets per step. With a common clock they can take turns, and need less.
+    """No independent programs without a period need less buffer than this at a link of `rate`
+    packets per step. Programs that count the slots of a clock can take turns, and need less.
 
     `sends[i]` is a lower bound on the packets per step that program i sends on average. Each one
     sends at most one per step. If its chain has no period, it sends in a given step with probability

@@ -16,14 +16,16 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     local bool old_cfg;
     local bool old_wait;
     local int s2_1;
-    local int s2_2;
-    local int s2_3;
-    local bool s2_4;
+    local bool s2_2;
+    local bool s2_3;
+    local int s2_4;
     local bool s2_5;
     local bool s2_6;
-    local int s2_7;
+    local bool s2_7;
     local bool s2_8;
     local int s2_9;
+    local bool s2_10;
+    local int s2_11;
     local bool s3_1;
     local bool s4_1;
     local bool s4_2;
@@ -32,29 +34,31 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
 
     // stage 1
     // queue lengths
-    s1_1 = backlog-p(v01);
-    s1_2 = backlog-p(v00);
-    s1_3 = backlog-p(v10);
-    s1_4 = backlog-p(v11);
+    s1_1 = backlog-p(v10);
+    s1_2 = backlog-p(v11);
+    s1_3 = backlog-p(v01);
+    s1_4 = backlog-p(v00);
 
     // stage 2
     // update of cfg, wait
     old_cfg = cfg == 1;
     old_wait = wait == 1;
     s2_1 = old_cfg ? s1_1 : s1_2;
-    s2_2 = old_cfg ? s1_3 : s1_4;
-    s2_3 = max(s2_1, s2_2);
-    s2_4 = s2_3 < 2;
-    s2_5 = s2_4 ? !old_cfg : old_cfg;
-    s2_6 = old_wait ? old_cfg : s2_5;
-    s2_7 = (old_wait ? 1 : 0) - 1;
-    s2_8 = old_wait || s2_4;
-    s2_9 = old_wait ? s2_7 : (s2_8 ? 1 : 0);
-    cfg = s2_6 ? 1 : 0;
-    wait = s2_9;
+    s2_2 = s2_1 < 2;
+    s2_3 = old_cfg || s2_2;
+    s2_4 = old_cfg ? s1_3 : s1_4;
+    s2_5 = s2_4 < 2;
+    s2_6 = s2_3 && s2_5;
+    s2_7 = s2_6 ? !old_cfg : old_cfg;
+    s2_8 = old_wait ? old_cfg : s2_7;
+    s2_9 = (old_wait ? 1 : 0) - 1;
+    s2_10 = old_wait || s2_6;
+    s2_11 = old_wait ? s2_9 : (s2_10 ? 1 : 0);
+    cfg = s2_8 ? 1 : 0;
+    wait = s2_11;
 
     // stage 3
-    s3_1 = !old_wait && !s2_4;
+    s3_1 = !old_wait && !s2_6;
 
     // stage 4
     s4_1 = !old_cfg && s3_1;

@@ -7,9 +7,9 @@
    "says": "every program at least 0.021383169383",
    "upper": false,
    "megabytes": 1.314625,
-   "listing": 5.414907932281494,
-   "writing": 0.4565613269805908,
-   "checking": 0.42383384704589844
+   "listing": 7.97456693649292,
+   "writing": 0.7135438919067383,
+   "checking": 0.723168134689331
   },
   "lengths": {
    "states": 16331,
@@ -18,9 +18,9 @@
    "says": "program at most 0.024740929134",
    "upper": true,
    "megabytes": 0.561993,
-   "listing": 1.2708861827850342,
-   "writing": 0.17127299308776855,
-   "checking": 0.03797483444213867
+   "listing": 2.0382299423217773,
+   "writing": 0.25130701065063477,
+   "checking": 0.052893877029418945
   },
   "flags": {
    "states": 7209,
@@ -29,9 +29,9 @@
    "says": "program at most 0.026497453711",
    "upper": true,
    "megabytes": 0.241414,
-   "listing": 0.5237827301025391,
-   "writing": 0.07615423202514648,
-   "checking": 0.02169489860534668
+   "listing": 0.7934226989746094,
+   "writing": 0.10879898071289062,
+   "checking": 0.033283233642578125
   },
   "blind": {
    "states": 70178,
@@ -40,9 +40,9 @@
    "says": "program at most 0.059226320484",
    "upper": true,
    "megabytes": 2.473739,
-   "listing": 4.7915520668029785,
-   "writing": 1.0679512023925781,
-   "checking": 0.12474274635314941
+   "listing": 8.321548223495483,
+   "writing": 1.8376119136810303,
+   "checking": 0.20814275741577148
   },
   "one bit": {
    "states": 16762,
@@ -51,9 +51,9 @@
    "says": "program at most 0.024924505677",
    "upper": true,
    "megabytes": 0.574655,
-   "listing": 0.8511612415313721,
-   "writing": 0.1926589012145996,
-   "checking": 0.03965592384338379
+   "listing": 1.3313190937042236,
+   "writing": 0.3211789131164551,
+   "checking": 0.06301617622375488
   },
   "three bits": {
    "states": 35498,
@@ -62,9 +62,9 @@
    "says": "program at most 0.023950082736",
    "upper": true,
    "megabytes": 1.216637,
-   "listing": 2.7322659492492676,
-   "writing": 0.36308908462524414,
-   "checking": 0.06939983367919922
+   "listing": 4.213932991027832,
+   "writing": 0.6125760078430176,
+   "checking": 0.11590290069580078
   }
  },
  "6 packets": {
@@ -75,9 +75,9 @@
    "says": "every program at least 0.089852424143",
    "upper": false,
    "megabytes": 4.454982,
-   "listing": 14.635824203491211,
-   "writing": 1.511814832687378,
-   "checking": 0.19502496719360352
+   "listing": 25.583842992782593,
+   "writing": 2.686659097671509,
+   "checking": 0.32126498222351074
   },
   "flags": {
    "states": 32975,
@@ -86,9 +86,9 @@
    "says": "program at most 0.103754277267",
    "upper": true,
    "megabytes": 1.233376,
-   "listing": 1.9805572032928467,
-   "writing": 0.3610658645629883,
-   "checking": 0.05757713317871094
+   "listing": 3.4463541507720947,
+   "writing": 0.6587679386138916,
+   "checking": 0.10705304145812988
   },
   "levels": {
    "states": 34485,
@@ -97,9 +97,9 @@
    "says": "program at most 0.093796499516",
    "upper": true,
    "megabytes": 1.289794,
-   "listing": 2.1790778636932373,
-   "writing": 0.40340185165405273,
-   "checking": 0.06194305419921875
+   "listing": 3.799137830734253,
+   "writing": 0.6599502563476562,
+   "checking": 0.11457991600036621
   },
   "sums": {
    "states": 45688,
@@ -108,9 +108,9 @@
    "says": "program at most 0.091995307419",
    "upper": true,
    "megabytes": 1.715717,
-   "listing": 2.904561758041382,
-   "writing": 0.6299421787261963,
-   "checking": 0.07753801345825195
+   "listing": 5.125949859619141,
+   "writing": 0.8666951656341553,
+   "checking": 0.1262519359588623
   },
   "one bit": {
    "states": 53711,
@@ -119,9 +119,9 @@
    "says": "program at most 0.100223181507",
    "upper": true,
    "megabytes": 2.023055,
-   "listing": 2.2192161083221436,
-   "writing": 0.6285607814788818,
-   "checking": 0.08879804611206055
+   "listing": 3.8443140983581543,
+   "writing": 1.1032280921936035,
+   "checking": 0.1663060188293457
   },
   "three bits": {
    "states": 136349,
@@ -130,9 +130,9 @@
    "says": "program at most 0.095737237703",
    "upper": true,
    "megabytes": 5.186267,
-   "listing": 9.397292613983154,
-   "writing": 1.638585090637207,
-   "checking": 0.22902727127075195
+   "listing": 14.802988052368164,
+   "writing": 2.4853169918060303,
+   "checking": 0.3324768543243408
   }
  },
  "8 packets": {
@@ -143,9 +143,9 @@
    "says": "every program at least 0.052433533434",
    "upper": false,
    "megabytes": 11.019117,
-   "listing": 45.548112869262695,
-   "writing": 7.097975969314575,
-   "checking": 0.7452170848846436
+   "listing": 55.19103288650513,
+   "writing": 7.999656915664673,
+   "checking": 0.8274421691894531
   },
   "flags": {
    "states": 89258,
@@ -154,31 +154,31 @@
    "says": "program at most 0.064658925528",
    "upper": true,
    "megabytes": 3.369966,
-   "listing": 10.323762893676758,
-   "writing": 2.0971829891204834,
-   "checking": 0.27596116065979004
+   "listing": 9.514465093612671,
+   "writing": 1.9773228168487549,
+   "checking": 0.2406291961669922
   },
   "levels": {
-   "states": 110656,
+   "states": 111640,
    "transitions": 6,
-   "bound": 0.056427524832542986,
-   "says": "program at most 0.056427524833",
+   "bound": 0.05579661117296347,
+   "says": "program at most 0.055796611173",
    "upper": true,
-   "megabytes": 4.186013,
-   "listing": 12.464357137680054,
-   "writing": 2.6602277755737305,
-   "checking": 0.32802510261535645
+   "megabytes": 4.224513,
+   "listing": 11.843369245529175,
+   "writing": 2.443103075027466,
+   "checking": 0.323300838470459
   },
   "sums": {
-   "states": 109217,
+   "states": 113761,
    "transitions": 6,
-   "bound": 0.05449910163348894,
-   "says": "program at most 0.054499101634",
+   "bound": 0.05437909971666228,
+   "says": "program at most 0.054379099717",
    "upper": true,
-   "megabytes": 4.128773,
-   "listing": 13.842082023620605,
-   "writing": 2.5206410884857178,
-   "checking": 0.32471394538879395
+   "megabytes": 4.313306,
+   "listing": 14.59151291847229,
+   "writing": 2.2729129791259766,
+   "checking": 0.2718970775604248
   },
   "one bit": {
    "states": 92750,
@@ -187,9 +187,9 @@
    "says": "program at most 0.063489662351",
    "upper": true,
    "megabytes": 3.492049,
-   "listing": 7.611871004104614,
-   "writing": 2.3593099117279053,
-   "checking": 0.3222780227661133
+   "listing": 6.295508861541748,
+   "writing": 1.9900312423706055,
+   "checking": 0.2465379238128662
   },
   "three bits": {
    "states": 416185,
@@ -198,33 +198,57 @@
    "says": "program at most 0.059597099036",
    "upper": true,
    "megabytes": 16.17686,
-   "listing": 43.19939303398132,
-   "writing": 9.510157823562622,
-   "checking": 1.0894849300384521
+   "listing": 35.456756353378296,
+   "writing": 9.554242610931396,
+   "checking": 1.0380442142486572
   }
  },
- "edge scheduler": {
+ "edge switch": {
   "drops0": {
    "states": 5132,
    "transitions": 4,
-   "bound": 6.788107566535473e-06,
-   "says": "program at most 0.000006788108",
+   "bound": 6.785634445805044e-06,
+   "says": "program at most 0.000006785635",
    "upper": true,
-   "megabytes": 0.168567,
-   "listing": 0.6082899570465088,
-   "writing": 0.34311604499816895,
-   "checking": 0.029219865798950195
+   "megabytes": 0.203655,
+   "listing": 0.5427699089050293,
+   "writing": 0.5703961849212646,
+   "checking": 0.031822919845581055
   },
   "drops1": {
    "states": 5132,
    "transitions": 4,
-   "bound": 2.6459539575236183e-09,
-   "says": "program at most 0.000000002646",
+   "bound": 1.805070886413367e-10,
+   "says": "program at most 0.000000000181",
    "upper": true,
-   "megabytes": 0.155316,
-   "listing": 0.48986387252807617,
-   "writing": 0.24559831619262695,
-   "checking": 0.03962588310241699
+   "megabytes": 0.189405,
+   "listing": 0.6897311210632324,
+   "writing": 0.38016581535339355,
+   "checking": 0.028966188430786133
+  }
+ },
+ "edge switch with a register": {
+  "drops0": {
+   "states": 66734,
+   "transitions": 4,
+   "bound": 9.713896811636146e-06,
+   "says": "program at most 0.000009713897",
+   "upper": true,
+   "megabytes": 2.701449,
+   "listing": 5.338293075561523,
+   "writing": 5.596965074539185,
+   "checking": 0.17895007133483887
+  },
+  "drops1": {
+   "states": 66734,
+   "transitions": 4,
+   "bound": 4.146673648262679e-07,
+   "says": "program at most 0.000000414668",
+   "upper": true,
+   "megabytes": 2.773971,
+   "listing": 5.240782260894775,
+   "writing": 211.24852180480957,
+   "checking": 0.21421384811401367
   }
  }
 }

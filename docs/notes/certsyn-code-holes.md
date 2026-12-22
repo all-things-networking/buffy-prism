@@ -255,9 +255,10 @@ objective ([`results/xbar_sketch.json`](../../experiments/certsyn/results/xbar_s
 - With no view of the queues, the register becomes a timer. The program sends for five steps on
   connection 0, which carries more traffic, and for three on connection 1.
 
-The lower bound over all programs is 2.138%. The three programs are 1.16x, 1.24x and 2.77x
-above it. The bound allows programs that see every queue separately, and the grammar offers only
-the sums `mine` and `other`.
+The lower bound over all programs is 2.138%. The three programs lose 1.16x, 1.24x and 2.77x as
+much. The bound allows programs that see every queue separately, and the grammar offers only
+the sums `mine` and `other`. For the hardware `flags`, a tighter bound and better programs that use
+the register are in section 6 of [`certsyn-larger-queues.md`](certsyn-larger-queues.md).
 
 **Scheduler.** One gap for a condition, and a probability of serving flow 0 on each side of it
 ([`results/sched_sketch.json`](../../experiments/certsyn/results/sched_sketch.json)). Both flows
@@ -323,8 +324,10 @@ stages take one packet time.
 | 3 | `(mine < other) && (reg >= 2)` | 6 | 1 step | 3.795% |
 | 2 | `(mine < other) && (reg >= 2)` | 6 | 2 steps | 4.457% |
 
-- The best program is not always the longest one that fits. The eight-stage condition loses
-  4.179% when it acts one step late, more than the four-stage condition loses without a delay.
+- With these small queues, the best program is not always the longest one that fits. The
+  eight-stage condition loses 4.179% when it acts one step late, more than the four-stage condition
+  loses without a delay. With eight packets per queue and heavier traffic, the longer program wins
+  ([`certsyn-larger-queues.md`](certsyn-larger-queues.md), section 4).
 - Every program that acts at least one step late loses at least 3.038%. With four or six stages
   per packet time, a program that needs more than one packet time therefore cannot beat the
   chosen one, whatever its condition is.
@@ -381,8 +384,9 @@ the specification. The search picks the shape, the constants and the probabiliti
 
 - One gap per sketch is searched over a grammar. Other gaps choose from a listed set of
   statements. Loops, new registers and new outputs have to be in the sketch.
-- Every candidate's chain is listed state by state, so the search covers sketches with up to
-  some thousands of states.
+- This search lists every candidate's chain state by state, so it covers sketches with up to
+  some thousands of states. [`certsyn-larger-queues.md`](certsyn-larger-queues.md) describes a
+  search without that list, for the crossbar and for shared buffers.
 - The delay is a whole number of time steps, and counts from the start of the pass. Packets that
   pass through the pipeline twice are not modelled.
 - The layout pass is greedy and does not rearrange arithmetic, so it can reject a program that
@@ -390,4 +394,4 @@ the specification. The search picks the shape, the constants and the probabiliti
   filters are not supported.
 - `registers = 2` and `depth = 4` stand in for Domino's largest register unit. They do not
   reproduce its circuit.
-- The crossbar is small: queues of four packets, two connections.
+- The crossbar here is small, with queues of four packets and two connections.

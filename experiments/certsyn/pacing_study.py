@@ -25,6 +25,7 @@ from certsyn.model import build
 
 MODEL = RESULTS.parent / "models" / "edge_pace.buffy"
 OUT = RESULTS / "pacing.json"
+SIZE = 40                                      # packets per queue at the switch
 MEMORY = {                                     # what the register holds, and its largest value
     "nothing": ("", 1),
     "just sent": ("reg = sent;", 1),
@@ -123,6 +124,47 @@ def simulate(job) -> tuple[np.ndarray, np.ndarray]:
     return seen, count
 
 
+def steps(t: tuple) -> str:
+    """Flow 0 may leave if it has at least t[r] packets, when the register holds r."""
+    return " || ".join(f"( reg == {r} && q0 >= {x} )" for r, x in enumerate(t) if x <= SIZE)
+
+
+def refine(a):
+    """One threshold per register value, from the best program of the grammar. The result goes to
+    results/edge_pace.buffy."""
+    rows, began, seen = json.loads(OUT.read_text()), time.time(), {}
+    first = min((r for m, r in rows["best"].items() if m == "sends in a row"), key=rank)
+    k, m = (int(first["code"].split()[i]) for i in (2, 6))              # q0 >= k * reg + m
+    front = [tuple(min(k * r + x, SIZE + 1) for r in range(first["top"] + 1)) for x in (m, 1)]
+    with ProcessPoolExecutor(a.jobs) as pool:
+        while todo := [t for t in dict.fromkeys(front) if t not in seen]:
+            jobs = [(steps(t), first["memory"], len(t) - 1, a.switches, a.rate) for t in todo]
+            seen.update(zip(todo, pool.map(evaluate, jobs)))
+            best = sorted(seen, key=lambda t: rank(seen[t]))[:2]
+            r = seen[best[0]]
+            say(f"  {len(seen)} programs, best: at least {best[0]} packets: buffer {r['buffer']}, "
+                f"chance {r['chance']:.2e}, losses {r['loss'][0]:.1e} {r['loss'][1]:.1e}, wait "
+                f"{r['wait']:.1f}  [{time.time() - began:.0f} s]")
+            if time.time() - began > 900:
+                break
+            front = [tuple(sorted(max(1, min(SIZE + 1, x + d * (i == j))) for j, x in enumerate(t)))
+                     for t in best for i in range(len(t)) for d in (-3, -1, 1, 3)]
+        both = list(pool.map(simulate, [(r["code"], r["memory"], r["top"], a.switches, a.rate, s,
+                                         a.simulate) for s in range(a.jobs)]))
+    h, c = sum(x for x, _ in both), sum(y for _, y in both)
+    tail = h[::-1].cumsum()[::-1] / h.sum()
+    rows["steps"] = r | {"thresholds": best[0], "tried": len(seen), "seconds": time.time() - began,
+                         "simulated": tail[:61].tolist(), "samples": int(h.sum()),
+                         "simulated loss": (c[:, 1] / c[:, 0]).tolist()}
+    say(f"  simulated losses {c[0, 1] / c[0, 0]:.1e} {c[1, 1] / c[1, 0]:.1e}, " +
+        ", ".join(f"b {b}: {tail[b]:.1e} (at most {r['high'][b]:.1e})" for b in (1, 2, 3, 4, 5, 6)))
+    body = text(r["code"], r["memory"], r["top"])
+    (RESULTS / "edge_pace.buffy").write_text(
+        f"// Written by certsyn from {MODEL.name} for {a.switches} switches that share a link of "
+        f"{a.rate} packets per step.\n\n" + body[body.index("const B"):])
+    OUT.write_text(json.dumps(rows, indent=1) + "\n")
+
+
 def trade(a):
     """The same rule with a smaller step between its thresholds: a shorter wait at the switch for
     a larger buffer at the link. The rule always lets a lone packet leave at last."""
@@ -145,7 +187,10 @@ def main():
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--simulate", type=float, default=30, help="seconds per simulation")
     ap.add_argument("--trade", action="store_true", help="only the wait against the buffer")
+    ap.add_argument("--steps", action="store_true", help="only one threshold per register value")
     a = ap.parse_args()
+    if a.steps:
+        return refine(a)
     if a.trade:
         return trade(a)
     began, seen = time.time(), {}
@@ -181,12 +226,8 @@ def main():
             say(f"  {r['memory']}: simulated losses {c[0, 1] / c[0, 0]:.1e} {c[1, 1] / c[1, 0]:.1e}, "
                 + ", ".join(f"b {b}: {tail[b]:.1e} (at most {r['high'][b]:.1e})"
                             for b in (5, 10, 15, 20)))
-    r = min((g[0] for g in groups), key=rank)
-    body = text(r["code"], r["memory"], r["top"])
-    (RESULTS / "edge_pace.buffy").write_text(
-        f"// Written by certsyn from {MODEL.name} for {a.switches} switches that share a link of "
-        f"{a.rate} packets per step.\n\n" + body[body.index("const B"):])
     OUT.write_text(json.dumps(rows, indent=1) + "\n")
+    refine(a)
     trade(a)
 
 

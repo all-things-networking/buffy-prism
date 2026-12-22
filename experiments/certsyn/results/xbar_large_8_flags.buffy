@@ -40,7 +40,7 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     oth1q = oth1 > 0 ? 1 : 0;
     if (wait > 0) {
         wait = wait - 1;
-    } else if ((((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)) && (oth0q + oth1q >= 1)) {
+    } else if ((((own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)) && (oth0q + oth1q >= 1)) {
         cfg = 1 - cfg;
         wait = D - 1;
         reg = 0;

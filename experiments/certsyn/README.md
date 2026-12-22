@@ -13,6 +13,9 @@ How templates, the LP, the checker and the searches work, with figures and code:
 [`docs/notes/certsyn-template-synthesis.md`](../../docs/notes/certsyn-template-synthesis.md).
 How gaps in the code are filled:
 [`docs/notes/certsyn-code-holes.md`](../../docs/notes/certsyn-code-holes.md).
+Larger queues, admission rules, traffic that changes, programs that remember, many ports,
+switches that share a link, and the checker verified in Lean:
+[`docs/notes/certsyn-larger-queues.md`](../../docs/notes/certsyn-larger-queues.md).
 
 **G1 passes** ([`results/g1_gate.md`](results/g1_gate.md)): every certified stationary tail and
 loss rate whose true value lies in [1e-6, 1e-3] is within 1.65x of it (30 values, two models).
@@ -159,7 +162,22 @@ The crossbar pipelines below have eight stages.
 | 2 | `(mine < other) && (reg >= 2)` | 6 | 2 steps | 4.457% |
 
 A program that acts at least one step late is proved to lose at least 3.038%, so with four stages
-per packet time no longer program beats `mineq < 1`.
+per packet time no longer program beats `mineq < 1`. This holds for queues of four packets. With
+eight packets or more, and heavier traffic, the better condition is worth one step of delay.
+
+**Larger queues and more ports** ([design note](../../docs/notes/certsyn-larger-queues.md)).
+
+| study | result |
+|---|---|
+| crossbar, 16 packets per queue | the best condition loses 0.768%, "nothing to send" 1.775%, and every program at least 0.708% |
+| admission to a shared buffer, 24 packets | the bursty port loses 5.71% with the other two within 2%. The best Dynamic Thresholds loses 6.39%, and every rule at least 5.53% |
+| the same with 20 packets, for all traffic within ±10% | the rule written for the range loses 16.20% and keeps the limits. The best Dynamic Thresholds that keeps them loses 19.36% |
+| crossbar that sees one bit per queue, 6 packets | without memory 10.375%, with three bits of memory 9.574%, and every program at least 9.353% |
+| 8 ports sharing 32 packets, 2.0 × 10¹⁰ states | proved loss 8.47%, simulated 6.89%, and every rule at least 5.99% |
+| 8 switches that share a link | a scheduler that paces its packets needs 6 packets of link buffer for an overflow chance of 10⁻⁶. The best one without a register needs 28, and "flow 0 first" 55 |
+| 16 and 32 such switches | the same scheduler needs 7 and 10 packets, which is proved to be the least for independent programs that do not count slots of a clock |
+| the same switches with a common clock | they take turns and need 5 (8 switches), 3 (16) and 2 (32) packets |
+| certificates checked by a program that Lean has verified | 22 proofs, for chains of up to 416,185 states |
 
 ## How it works
 
@@ -199,7 +217,25 @@ per packet time no longer program beats `mineq < 1`.
    candidate is compiled, its probability holes are fitted, and its costs are proved with a
    table certificate (one number per state, from a linear solve, checked in every state). A
    separate certificate bounds the objective from below over all programs that fill the gaps.
-7. **Pipelines** (`src/certsyn/pipeline.py`). A layout pass modelled on Domino's Banzai machine
+7. **Larger queues** (`src/certsyn/grid.py`, `guide.py`, `shared.py`). The queues gain packets
+   independently, so a step can be computed on the grid of queue lengths without listing the
+   chain. Values with the gap left open give a lower bound for every program. They also score
+   millions of conditions at once, and only the best few are evaluated and proved. A last step
+   scores and evaluates the programs that differ from the best ones in one comparison.
+8. **Little information** (`src/certsyn/memory.py`, `window.py`). For hardware that shows one bit per
+   queue, a search fills a table from (bits, register) to (decision, next register value). A
+   lower bound covers every program on that hardware, however much it remembers.
+9. **Many ports** (`src/certsyn/ports.py`). A certificate with one term per port and one for the
+   shared totals. Dynamic programming over the ports checks it in every state without listing
+   the states.
+10. **Networks** (`src/certsyn/compose.py`). The contract of a program is the distribution of the
+   packets it sends in every window of time. The contracts of several independent switches give
+   lower and upper bounds on the backlog of a link they share, without a chain of the network.
+   Switches may share a clock and take turns.
+11. **Exact checks** (`src/certsyn/exact.py`, [`lean/Certificate.lean`](../../lean/Certificate.lean)).
+   Storm lists a chain with exact fractions, and a checker written in Lean tests the certificate
+   in whole numbers. Lean verifies a proof that every bound the checker accepts holds.
+12. **Pipelines** (`src/certsyn/pipeline.py`). A layout pass modelled on Domino's Banzai machine
    assigns the operations of a method to stages. Candidates that do not fit are dropped before
    they are compiled, and those that take longer than a packet time act late. A separate check
    tests the finished layout against the hardware limits.
@@ -226,9 +262,32 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
                                        # fill the gaps for every kind of hardware (about 10 min each
                                        # for the first two, 2 to 5 min for the pipelines);
                                        # --template NAME then finds template certificates (about 5 min)
+.venv/bin/python experiments/certsyn/large_search.py       # crossbar with 6 to 16 packets per queue
+.venv/bin/python experiments/certsyn/late_search.py        # the same in slow pipelines
+.venv/bin/python experiments/certsyn/many_traffics.py      # one condition for six traffic models
+.venv/bin/python experiments/certsyn/admission_study.py    # admission rules for a shared buffer
+.venv/bin/python experiments/certsyn/range_study.py        # rules for traffic that changes
+.venv/bin/python experiments/certsyn/memory_study.py       # what a program remembers (--bit 2, 3)
+.venv/bin/python experiments/certsyn/window_study.py       # bounds for one bit per queue
+.venv/bin/python experiments/certsyn/ports_study.py        # 3 to 10 equal ports
+.venv/bin/python experiments/certsyn/classes_study.py      # two classes of ports
+.venv/bin/python experiments/certsyn/network_study.py      # the scheduler of switches that share a link
+.venv/bin/python experiments/certsyn/pacing_study.py       # the same with a register
+.venv/bin/python experiments/certsyn/clock_study.py        # the same with a common clock
+.venv/bin/python experiments/certsyn/large_queues.py       # template proofs on large queues
+.venv/bin/python experiments/certsyn/ablation.py           # the guided search against a random one
+.venv/bin/python experiments/certsyn/exact_study.py        # the checker verified in Lean (needs Lean 4)
+                                       # (each of these takes minutes to about an hour)
 .venv/bin/python tests/test_certsyn.py                     # unit tests
 .venv/bin/python tests/test_sketch.py                      # unit tests of code holes
 .venv/bin/python tests/test_pipeline.py                    # unit tests of the pipeline model
+.venv/bin/python tests/test_factored.py                    # template proofs on large queues
+.venv/bin/python tests/test_guide.py                       # the grid and the guided search
+.venv/bin/python tests/test_shared.py                      # the shared buffer
+.venv/bin/python tests/test_memory.py                      # programs that remember
+.venv/bin/python tests/test_ports.py                       # many ports
+.venv/bin/python tests/test_compose.py                     # switches that share a link
+.venv/bin/python tests/test_exact.py                       # the checker verified in Lean (needs Lean 4)
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
 
@@ -260,20 +319,35 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   stages per packet time.
 - `models/sched_port_sketch.buffy` + `sched_port_sketch.toml`: the scheduler with gaps for what
   it reads and what it keeps. Hardware: one read per step with 0, 1 or 2 registers, or two reads.
+- `models/xbar_large_sketch.buffy`: the crossbar with heavier traffic and up to 16 packets per
+  queue. The gap is the condition for changing.
+- `models/xbar_memory_sketch.buffy`: the same crossbar when the hardware shows one bit per queue
+  ("at least T packets"). Gaps: the condition, and what a register with K values remembers.
+- `models/admission_sketch.buffy`: the three-port shared buffer of `dt3.buffy` with a gap for the
+  rule that admits a packet.
+- `models/ports.buffy`: a shared buffer with equal ports and one event at a time.
+- `models/edge.buffy`: the two-flow scheduler of an edge switch whose flow 0 goes to a shared link,
+  with a gap for its condition. `models/edge_pace.buffy` adds a register and can hold flow 0 back.
+  `models/edge_network.buffy` is a whole network of two such switches, small enough to list.
+- `models/xbar_heavy.buffy`: the crossbar with the fixed condition `mineq < 1`, for template proofs.
 
 ## Limits of the prototype
 
-- The verifier enumerates the module's reachable states (up to about 12,000 after lumping
-  here). The region-based symbolic check, parametric capacities and composition of module
-  contracts are not built.
-- Compact certificates for strongly coupled shared state are open: the grid templates that
-  make the switch tight grow with the state space, and their LP took over ten minutes for a
-  single bound at 18,000 states.
+- The general verifier (`certify.py`) enumerates a module's reachable states, up to about 156,000
+  here. Three special forms are checked without a list of states: the crossbar with conditions on
+  empty queues (`factored.py`), shared buffers with many ports (`ports.py`), and a link shared by
+  independent switches (`compose.py`). Parametric capacities are not built, and neither are
+  networks with feedback or with several links in a row.
+- The Lean checker covers certificates over listed states. The three special forms are checked in
+  floating point.
+- The proofs for many ports get looser with every port: 1.01 times the simulated loss with three ports, and 1.31
+  times with ten.
+- `shared.py` and `ports.py` hold their switch models in Python. Buffy's chain confirms them for
+  three and four ports. The crossbar is read from its Buffy file.
 - One gap per sketch is searched over a grammar; other gaps choose from a listed set of
   statements. Loops, new registers and new outputs have to be in the sketch already.
-- The search over code is a beam search and can miss a better program. For the crossbar the
-  proved loss is 1.16x to 2.77x the lower bound, and that bound is for programs that see every
-  queue, so what the hardware hides can account for some of the gap.
+- The searches over code are heuristic and can miss a better program. The lower bounds say how
+  much there is left to find.
 - The pipeline model counts the delay in whole time steps. Its layout pass is greedy: it can
   reject a program that would fit, or give it a longer delay than it needs.
 - Number holes are compile-time constants searched on a grid, one coordinate at a time.

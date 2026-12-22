@@ -21,9 +21,9 @@ def crossbar():
     sizes = sorted(map(int, data))
     fig, ax = plt.subplots(figsize=(6.4, 3.5))
 
-    def line(y, color, name, **style):
+    def line(y, color, name, lift=0, **style):
         ax.plot(sizes, y, color=color, marker="o", label=name, clip_on=False, **style)
-        ax.annotate(f"{y[-1]:.2f}", (sizes[-1], y[-1]), xytext=(8, 0),
+        ax.annotate(f"{y[-1]:.2f}", (sizes[-1], y[-1]), xytext=(8, lift),
                     textcoords="offset points", va="center", color=INK2)
     line([data[str(M)]["flags"]["rule"] / data[str(M)]["flags"]["bound"] for M in sizes], INK2,
          "fixed rule: nothing to send", ls=(0, (4, 2)))
@@ -31,7 +31,8 @@ def crossbar():
                                ("levels", AQUA, "searched: single lengths"),
                                ("sums", BLUE, "searched: lengths, sums, maxima")):
         line([min(r["proved"] for r in data[str(M)][name]["by_size"].values())
-              / data[str(M)][name]["bound"] for M in sizes], color, label)
+              / data[str(M)][name]["bound"] for M in sizes], color, label,
+             lift={"levels": 3, "sums": -2}.get(name, 0))
     ax.axhline(1, color=INK2, lw=0.8)
     ax.text(sizes[0], 0.985, "no program below this line", color=INK2, va="top", fontsize=8.5)
     ax.set(xlabel="Packets per queue", ylabel="Proved loss / lower bound", xticks=sizes,
@@ -67,8 +68,7 @@ def link():
     paced = json.loads((RESULTS / "pacing.json").read_text())
     first = plain["programs"]["flow 0 first"]
     first = first | {"high": first["sizes"][str(plain["switches"])]["high"]}
-    best = min((r for m, r in paced["best"].items() if m != "nothing"),
-               key=lambda r: (r["buffer"], r["chance"]))
+    best = paced["steps"]
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     for r, color, name in ((first, ORANGE, "flow 0 first"),
                            (paced["best"]["nothing"], AQUA, "synthesised, no register"),

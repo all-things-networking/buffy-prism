@@ -6,7 +6,7 @@ const R = 3;          // largest value of the register
 edge(buffer ib0, buffer ib1, buffer up, buffer local1) {
     global int<0..1> sent = 0;
     global int<0..R> reg = 0;
-    if (backlog-p(ib0) > 0 && (backlog-p(ib0) >= 13 * reg + 4)) {
+    if (backlog-p(ib0) > 0 && (( reg == 0 && backlog-p(ib0) >= 1 ) || ( reg == 1 && backlog-p(ib0) >= 18 ) || ( reg == 2 && backlog-p(ib0) >= 31 ) || ( reg == 3 && backlog-p(ib0) >= 40 ))) {
         move-p(ib0, up, 1);
         sent = 1;
     } else {

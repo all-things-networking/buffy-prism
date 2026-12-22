@@ -26,11 +26,14 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     local int s3_7;
     local bool s3_8;
     local bool s3_9;
-    local bool s3_10;
+    local int s3_10;
     local bool s3_11;
-    local int s3_12;
+    local bool s3_12;
     local bool s3_13;
-    local int s3_14;
+    local bool s3_14;
+    local int s3_15;
+    local bool s3_16;
+    local int s3_17;
     local bool s4_1;
     local bool s5_1;
     local bool s5_2;
@@ -65,16 +68,19 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     s3_7 = old_cfg ? s2_2 : s2_1;
     s3_8 = s3_6 < s3_7;
     s3_9 = s3_5 && s3_8;
-    s3_10 = s3_9 ? !old_cfg : old_cfg;
-    s3_11 = old_wait ? old_cfg : s3_10;
-    s3_12 = (old_wait ? 1 : 0) - 1;
-    s3_13 = old_wait || s3_9;
-    s3_14 = old_wait ? s3_12 : (s3_13 ? 1 : 0);
-    cfg = s3_11 ? 1 : 0;
-    wait = s3_14;
+    s3_10 = s3_6 + 6;
+    s3_11 = s3_10 < s3_7;
+    s3_12 = s3_9 || s3_11;
+    s3_13 = s3_12 ? !old_cfg : old_cfg;
+    s3_14 = old_wait ? old_cfg : s3_13;
+    s3_15 = (old_wait ? 1 : 0) - 1;
+    s3_16 = old_wait || s3_12;
+    s3_17 = old_wait ? s3_15 : (s3_16 ? 1 : 0);
+    cfg = s3_14 ? 1 : 0;
+    wait = s3_17;
 
     // stage 4
-    s4_1 = !old_wait && !s3_9;
+    s4_1 = !old_wait && !s3_12;
 
     // stage 5
     s5_1 = !old_cfg && s4_1;

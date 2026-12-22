@@ -156,6 +156,19 @@ def test_programs_with_a_clock_are_refused():
     P = np.array([[0, 0, 1], [0, 0, 1], [0.6, 0.4, 0]])
     assert refused(ValueError, lambda: Module(P, [1, 0, 0]))
     assert Module(0.999 * P + 0.001 * np.eye(3), [1, 0, 0]).n == 3
+    clocked = Module(P, [1, 0, 0], [1, 1, 0])
+    assert refused(ValueError, lambda: Link([(clocked, 2)], 2))
+    both = [Link([(clocked, 2, 0), (clocked, 2, z)], 3, most=5) for z in (0, 1)]
+    assert abs(both[0].high[1] - 0.6 ** 4 / 2) < 1e-6 and both[1].high[1] < 1e-6
+
+
+def test_extreme_programs():
+    always = Module([[1.0]], [1])
+    link = Link([(always, 3)], 4, most=5)
+    assert link.high[1] < 1e-9 and always.n == 1
+    m = Module(*cycle(200, 100, 20))                   # exp(10 * 100) is out of range
+    assert refused(OverflowError, lambda: m.growth(1.0))
+    assert Link([(m, 1)], 18, most=5, horizon=10).high[1] >= 100 / 200.5
 
 
 def test_programs_that_share_a_clock():

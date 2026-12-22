@@ -18,26 +18,29 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     local bool old_cfg;
     local bool old_wait;
     local int s3_1;
-    local bool s3_2;
+    local int s3_2;
     local int s3_3;
-    local int s3_4;
+    local bool s3_4;
     local int s3_5;
     local bool s3_6;
     local bool s3_7;
     local int s3_8;
     local int s3_9;
-    local bool s3_10;
-    local bool s3_11;
+    local int s3_10;
+    local int s3_11;
     local int s3_12;
-    local int s3_13;
-    local int s3_14;
-    local bool s3_15;
-    local bool s3_16;
-    local bool s3_17;
+    local bool s3_13;
+    local bool s3_14;
+    local int s3_15;
+    local int s3_16;
+    local int s3_17;
     local bool s3_18;
-    local int s3_19;
+    local bool s3_19;
     local bool s3_20;
-    local int s3_21;
+    local bool s3_21;
+    local int s3_22;
+    local bool s3_23;
+    local int s3_24;
     local bool s4_1;
     local bool s5_1;
     local bool s5_2;
@@ -46,45 +49,48 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
 
     // stage 1
     // queue lengths
-    s1_1 = backlog-p(v01);
-    s1_2 = backlog-p(v00);
-    s1_3 = backlog-p(v10);
-    s1_4 = backlog-p(v11);
+    s1_1 = backlog-p(v11);
+    s1_2 = backlog-p(v10);
+    s1_3 = backlog-p(v01);
+    s1_4 = backlog-p(v00);
 
     // stage 2
-    s2_1 = s1_1 + s1_3;
-    s2_2 = s1_2 + s1_4;
+    s2_1 = s1_3 + s1_2;
+    s2_2 = s1_4 + s1_1;
 
     // stage 3
     // update of cfg, wait
     old_cfg = cfg == 1;
     old_wait = wait == 1;
     s3_1 = old_cfg ? s1_1 : s1_2;
-    s3_2 = s3_1 < 2;
-    s3_3 = old_cfg ? s1_2 : s1_1;
-    s3_4 = 2 * (old_cfg ? 1 : 0);
-    s3_5 = s3_3 + s3_4;
-    s3_6 = s3_5 >= 13;
-    s3_7 = s3_2 || s3_6;
-    s3_8 = old_cfg ? s1_3 : s1_4;
-    s3_9 = max(s3_1, s3_8);
-    s3_10 = s3_9 < 6;
-    s3_11 = s3_7 && s3_10;
-    s3_12 = old_cfg ? s2_1 : s2_2;
-    s3_13 = s3_12 + 14;
-    s3_14 = old_cfg ? s2_2 : s2_1;
-    s3_15 = s3_13 < s3_14;
-    s3_16 = s3_11 || s3_15;
-    s3_17 = s3_16 ? !old_cfg : old_cfg;
-    s3_18 = old_wait ? old_cfg : s3_17;
-    s3_19 = (old_wait ? 1 : 0) - 1;
-    s3_20 = old_wait || s3_16;
-    s3_21 = old_wait ? s3_19 : (s3_20 ? 1 : 0);
-    cfg = s3_18 ? 1 : 0;
-    wait = s3_21;
+    s3_2 = 2 * (old_cfg ? 1 : 0);
+    s3_3 = s3_1 + s3_2;
+    s3_4 = s3_3 >= 13;
+    s3_5 = old_cfg ? s1_3 : s1_4;
+    s3_6 = s3_5 < 2;
+    s3_7 = s3_4 || s3_6;
+    s3_8 = old_cfg ? s1_2 : s1_1;
+    s3_9 = max(s3_5, s3_8);
+    s3_10 = s3_9 + 1;
+    s3_11 = old_cfg ? s1_4 : s1_3;
+    s3_12 = max(s3_11, s3_1);
+    s3_13 = s3_10 < s3_12;
+    s3_14 = s3_7 && s3_13;
+    s3_15 = old_cfg ? s2_1 : s2_2;
+    s3_16 = s3_15 + 13;
+    s3_17 = old_cfg ? s2_2 : s2_1;
+    s3_18 = s3_16 < s3_17;
+    s3_19 = s3_14 || s3_18;
+    s3_20 = s3_19 ? !old_cfg : old_cfg;
+    s3_21 = old_wait ? old_cfg : s3_20;
+    s3_22 = (old_wait ? 1 : 0) - 1;
+    s3_23 = old_wait || s3_19;
+    s3_24 = old_wait ? s3_22 : (s3_23 ? 1 : 0);
+    cfg = s3_21 ? 1 : 0;
+    wait = s3_24;
 
     // stage 4
-    s4_1 = !old_wait && !s3_16;
+    s4_1 = !old_wait && !s3_19;
 
     // stage 5
     s5_1 = !old_cfg && s4_1;
