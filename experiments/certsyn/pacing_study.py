@@ -48,7 +48,7 @@ def evaluate(job) -> dict:
         p.write_text(text(code, memory, top))
         k = build(p)
     out = {"code": code, "memory": memory, "top": top, "states": k.n, "buffer": None,
-           "chance": None, "loss": [average(k.P, k.rewards[r]) / a for r, a in RATES.items()]}
+           "chance": None, "wait": average(k.P, k.var("edge_ib0").astype(float)) / RATES["drops0"], "loss": [average(k.P, k.rewards[r]) / a for r, a in RATES.items()]}
     if max(out["loss"]) > 3e-5:                # far from the limits: the link does not matter
         return out
     m = Module(k.P, k.var("edge_sent"))
@@ -123,13 +123,31 @@ def simulate(job) -> tuple[np.ndarray, np.ndarray]:
     return seen, count
 
 
+def trade(a):
+    """The same rule with a smaller step between its thresholds: a shorter wait at the switch for
+    a larger buffer at the link. The rule always lets a lone packet leave at last."""
+    jobs = [(f"q0 >= {k} * reg + 1", "sends in a row", top, a.switches, a.rate)
+            for k, top in ((0, 1), (2, 5), (3, 5), (4, 5), (5, 5), (6, 5), (8, 4), (10, 3), (12, 3))]
+    rows = json.loads(OUT.read_text())
+    with ProcessPoolExecutor(a.jobs) as pool:
+        rows["trade"] = [{k: v for k, v in r.items() if k not in ("high", "low")}
+                         for r in pool.map(evaluate, jobs)]
+    for r in rows["trade"]:
+        say(f"  {r['code']} (0 to {r['top']}): wait {r['wait']:.1f}, buffer {r['buffer']}, losses "
+            f"{r['loss'][0]:.1e} {r['loss'][1]:.1e}")
+    OUT.write_text(json.dumps(rows, indent=1) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--switches", type=int, default=8)
     ap.add_argument("--rate", type=int, default=5)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--simulate", type=float, default=30, help="seconds per simulation")
+    ap.add_argument("--trade", action="store_true", help="only the wait against the buffer")
     a = ap.parse_args()
+    if a.trade:
+        return trade(a)
     began, seen = time.time(), {}
     with ProcessPoolExecutor(a.jobs) as pool:
         def run(jobs):
@@ -169,6 +187,7 @@ def main():
         f"// Written by certsyn from {MODEL.name} for {a.switches} switches that share a link of "
         f"{a.rate} packets per step.\n\n" + body[body.index("const B"):])
     OUT.write_text(json.dumps(rows, indent=1) + "\n")
+    trade(a)
 
 
 if __name__ == "__main__":

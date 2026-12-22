@@ -75,10 +75,10 @@ def link():
                            (best, BLUE, "synthesised, with a register")):
         b = [i for i in range(1, 61) if r["high"][i] > 3e-9]
         ax.plot(b, [r["high"][i] for i in b], color=color, label=name)
-        some = [i for i in b[::3] if r["simulated"][i] > 2e-8]
+        some = [i for i in b[::1 if r is best else 3] if r["simulated"][i] > 2e-6]   # rarer is noisy
         ax.plot(some, [r["simulated"][i] for i in some], color=color, marker="o", ls="", ms=5)
     ax.axhline(1e-6, color=INK2, lw=0.8)
-    ax.text(60, 1.25e-6, "one in a million", color=INK2, ha="right", fontsize=8.5)
+    ax.text(16, 1.25e-6, "one in a million", color=INK2, ha="center", fontsize=8.5)
     ax.plot([], [], color=INK2, label="proved bound")
     ax.plot([], [], color=INK2, marker="o", ls="", ms=5, label="simulated")
     ax.set(xlabel="Packets waiting for the link (b)", ylabel="Chance of at least b packets",
