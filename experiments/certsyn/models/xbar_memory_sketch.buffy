@@ -1,4 +1,5 @@
-// The crossbar of xbar_large_sketch.buffy for hardware that sees only which queues are non-empty.
+// The crossbar of xbar_large_sketch.buffy for hardware that shows one bit per queue: does it hold
+// at least T packets?
 // certsyn writes the condition for changing the connection (??SWITCH) and what a register with K
 // values remembers from step to step (??REMEMBER).
 // This file compiles only once the gaps are filled.
@@ -6,6 +7,7 @@
 const B = 8;        // packets per input queue
 const D = 2;        // steps lost per change of connection
 const K = 2;        // values of the register
+const T = 1;        // packets that set a queue's bit
 const ANY = 0;      // used only while a choice is open (certsyn.grid)
 
 xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
@@ -15,17 +17,17 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     local int coin;
     local int turn;        // the connection and the wait at the start of the step
     local int busy;
-    local int own0q;       // is a queue of the connection in use non-empty? by input
+    local int own0q;       // the bits of the connection in use, by input
     local int own1q;
-    local int oth0q;       // and the queues of the other connection
+    local int oth0q;       // and of the other connection
     local int oth1q;
     coin ~ bernoulli(ANY);
     turn = cfg;
     busy = wait;
-    own0q = (cfg == 0 ? backlog-p(v00) : backlog-p(v01)) > 0 ? 1 : 0;
-    own1q = (cfg == 0 ? backlog-p(v11) : backlog-p(v10)) > 0 ? 1 : 0;
-    oth0q = (cfg == 0 ? backlog-p(v01) : backlog-p(v00)) > 0 ? 1 : 0;
-    oth1q = (cfg == 0 ? backlog-p(v10) : backlog-p(v11)) > 0 ? 1 : 0;
+    own0q = (cfg == 0 ? backlog-p(v00) : backlog-p(v01)) >= T ? 1 : 0;
+    own1q = (cfg == 0 ? backlog-p(v11) : backlog-p(v10)) >= T ? 1 : 0;
+    oth0q = (cfg == 0 ? backlog-p(v01) : backlog-p(v00)) >= T ? 1 : 0;
+    oth1q = (cfg == 0 ? backlog-p(v10) : backlog-p(v11)) >= T ? 1 : 0;
     if (wait > 0) {
         wait = wait - 1;
     } else if (??SWITCH) {

@@ -1,6 +1,9 @@
-"""Write what the crossbar remembers, on hardware that sees only which queues are non-empty.
+"""Write what the crossbar remembers, on hardware that shows one bit per queue.
 
-    python experiments/certsyn/memory_study.py [--sizes 6 8 12] [--values 1 2 4 8]
+    python experiments/certsyn/memory_study.py [--sizes 6 8 12] [--values 1 2 4 8] [--bit 1]
+
+The bit says whether the queue holds at least `--bit` packets, so 1 means "not empty". With
+`--light` the crossbar has the traffic of xbar_sketch.buffy.
 
 For every queue size and every number of register values: the best table (memory.py), and for one
 bit of memory also two conditions, one for changing the connection and one for the register. The
@@ -9,6 +12,7 @@ finished programs are written to results/ and proved again on the chain that Buf
 
 import argparse
 import json
+import re
 import time
 from functools import lru_cache
 
@@ -26,8 +30,14 @@ SEES = ["own0q", "own1q", "oth0q", "oth1q", "turn", "busy"]        # what the ha
 OUT = RESULTS / "memory.json"
 
 
-def text(size: int, values: int, change: str, remember: str) -> str:
-    t = set_constants(MODEL.read_text(), {"B": size, "K": values})
+def text(size: int, values: int, change: str, remember: str, bit: int = 1,
+         light: bool = False) -> str:
+    t = set_constants(MODEL.read_text(), {"B": size, "K": values, "T": bit})
+    if light:
+        old = (MODEL.parent / "xbar_sketch.buffy").read_text()
+        for line in re.findall(r"traffic [^;]+;", old):
+            queue = line.split("~")[0]
+            t = re.sub(re.escape(queue) + r"~[^;]+;", line, t)
     return t.replace("??SWITCH", change).replace("??REMEMBER", remember)
 
 
@@ -71,8 +81,7 @@ def tree(values: dict[tuple, int]) -> tuple[int, str]:
 
 def as_trees(mem: Memory, t: Table) -> tuple[int, str, str]:
     """(leaves, condition, statement): the table as decision trees, one per register value."""
-    _, Y = mem.frequencies(mem.moves(t))
-    used = np.stack([np.bincount(mem.of, y, mem.O) for y in Y], axis=1) > 1e-15
+    used = mem.used(t)
     size, code = 0, []
     for what, free in ((t.act.astype(int), mem.free), (t.next, np.ones(mem.O, bool))):
         whole = None
@@ -95,39 +104,52 @@ def on_chain(program: str, path, note: str) -> dict:
     return {"states": k.n, "grid": float(high / g.rate), "chain": float(h / g.rate)}
 
 
+def save(kind: str, size: str, row: dict):
+    """Studies of other sizes may write to the same file meanwhile."""
+    done = json.loads(OUT.read_text()) if OUT.exists() else {}
+    done.setdefault(kind, {})[size] = row
+    OUT.write_text(json.dumps(done, indent=1) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sizes", type=int, nargs="+", default=[6, 8, 12])
     ap.add_argument("--values", type=int, nargs="+", default=[1, 2, 4, 8])
     ap.add_argument("--seconds", type=float, default=150, help="per search")
+    ap.add_argument("--bit", type=int, default=1)
+    ap.add_argument("--light", action="store_true")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     done = json.loads(OUT.read_text()) if OUT.exists() else {}
     known = json.loads((RESULTS / "large_search.json").read_text())
-    tables: dict[int, Table] = {}                      # by register size, from smaller queues
+    tag = ("light_" if a.light else "") + (f"bit{a.bit}_" if a.bit > 1 else "")
+    name = f"at least {a.bit}" + (", light" if a.light else "")
+    kind = done.setdefault(name, {})
     for size in a.sizes:
         t0 = time.time()
-        g = Grid(text(size, 2, "coin == 1", "reg = 0;"), "xbar", "all", "ANY")
-        row = done.setdefault(str(size), {})
+        g = Grid(text(size, 2, "coin == 1", "reg = 0;", a.bit, a.light), "xbar", "all", "ANY")
+        row = kind.setdefault(str(size), {})
         row["bound"] = float(g.solve()[0] / g.rate)
-        if str(size) in known:
+        if str(size) in known and not a.light:
             row["lengths"] = {h: min(r["proved"] for r in known[str(size)][h]["by_size"].values())
                               for h in ("flags", "levels", "sums")}
         say(f"{size} packets: no program below {row['bound']:.5f}, {row.get('lengths')}")
         last = None
         for K in a.values:
             mem = Memory(g, SEES, K)
-            starts = ([mem.widen(last)] if last else []) + ([tables[K]] if K in tables else [])
-            old = row.get("tables", {}).get(str(K))
-            if old:
-                starts.append(Table(np.array(old["act"], bool), np.array(old["next"])))
+            starts = [mem.widen(last)] if last else []
+            for r in kind.values():                    # tables for other sizes, or older ones
+                if str(K) in r.get("tables", {}):
+                    old = r["tables"][str(K)]
+                    starts.append(mem.tidy(Table(np.array(old["act"], bool),
+                                                 np.array(old["next"]))))
             parts = 4 if K == 2 else 1                 # several tables to turn into code
             found = [search(mem, a.seconds / parts, [Table(s.act, s.next) for s in starts],
                             a.seed + n) for n in range(parts)]
             t = min(found, key=lambda s: s.loss)
             if K == 2:
                 holds = comparisons(mem)
-                had = [z for r in done.values() for z in r.get("code", {}).values()]
+                had = [z for r in kind.values() for z in r.get("code", {}).values()]
                 found += [mem.improve(Table(as_rule(z["switch"], mem) & mem.free[:, None],
                                             as_rule(z["register"], mem).astype(int)), most=0)
                           for z in had]
@@ -143,11 +165,12 @@ def main():
                         t = mem.improve(Table(code[2].act, code[2].next))
                 c = min(row["code"].values(), key=lambda z: z["proved"])
                 c["finished"] = on_chain(
-                    text(size, 2, c["switch"], f"reg = {c['register']} ? 1 : 0;"),
-                    RESULTS / f"xbar_memory_{size}_code.buffy",
+                    text(size, 2, c["switch"], f"reg = {c['register']} ? 1 : 0;", a.bit,
+                         a.light),
+                    RESULTS / f"xbar_memory_{tag}{size}_code.buffy",
                     f"Written by certsyn from {MODEL.name} for queues of {size} packets.")
                 say(f"  on Buffy's chain: {c['finished']}")
-            t = last = tables[K] = mem.tidy(t)
+            t = last = mem.tidy(t)
             leaves, change, remember = as_trees(mem, t)
             row.setdefault("tables", {})[str(K)] = {
                 "proved": t.loss, "leaves": leaves, "act": t.act.astype(int).tolist(),
@@ -156,11 +179,12 @@ def main():
                 f"{leaves} leaves  [{time.time() - t0:.0f} s]")
             if K > 1:
                 f = row["tables"][str(K)]["finished"] = on_chain(
-                    text(size, K, change, remember), RESULTS / f"xbar_memory_{size}_{K}.buffy",
+                    text(size, K, change, remember, a.bit, a.light),
+                    RESULTS / f"xbar_memory_{tag}{size}_{K}.buffy",
                     f"Written by certsyn from {MODEL.name} for queues of {size} packets and a "
                     f"register with {K} values.")
                 say(f"  on Buffy's chain: {f}")
-            OUT.write_text(json.dumps(done, indent=1) + "\n")
+            save(name, str(size), row)
 
 
 if __name__ == "__main__":

@@ -159,12 +159,18 @@ class Memory:
         return Table(t.act[:, copy], t.next[:, copy])
 
     def tidy(self, t: Table) -> Table:
-        """Entries that never come up get the choice 0 and keep the register."""
-        _, Y = self.frequencies(self.moves(t))
-        used = np.stack([np.bincount(self.of, y, self.O) for y in Y], axis=1) > 1e-15
-        s = Table(t.act & used, np.where(used, t.next, np.arange(self.K)))
-        _, s.loss, s.V = self.solve(self.moves(s), t.V, tol=1e-6, most=100_000)
+        """The same table with a tight bound. Entries that never come up lead back to the start,
+        because the bound covers all states, also those that the program never reaches."""
+        used = self.used(t)
+        s = Table(np.where(used, t.act, (self.cases[:, :1] == 0) & self.free[:, None]),
+                  np.where(used, t.next, 0))
+        _, s.loss, s.V = self.solve(self.moves(s), tol=1e-6, most=100_000)
         return s
+
+    def used(self, t: Table) -> np.ndarray:
+        """[observation, register]: does the entry ever come up?"""
+        _, Y = self.frequencies(self.moves(t))
+        return np.stack([np.bincount(self.of, y, self.O) for y in Y], axis=1) > 1e-15
 
 
 def search(mem: Memory, seconds: float, starts=(), seed: int = 0, log=lambda text: None) -> Table:

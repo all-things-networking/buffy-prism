@@ -1,4 +1,5 @@
-"""Tests of the search for what a program remembers (src/certsyn/memory.py).
+"""Tests of the search for what a program remembers (src/certsyn/memory.py), and of the bound for
+every program on the same hardware (src/certsyn/window.py).
 Run with BUFFYC set: python tests/test_memory.py"""
 
 import random
@@ -15,6 +16,7 @@ from memory_study import SEES, as_trees, comparisons, on_chain, text  # noqa: E4
 
 from certsyn.grid import Grid  # noqa: E402
 from certsyn.memory import Memory, Table, as_code, search  # noqa: E402
+from certsyn.window import Window  # noqa: E402
 
 B = 4
 OPEN = Grid(text(B, 2, "coin == 1", "reg = 0;"), "xbar", "all", "ANY")
@@ -54,6 +56,33 @@ def test_finished_programs_are_proved_on_buffys_chain():
         _, change, remember = as_trees(mem, t)
         got = on_chain(text(B, 3, change, remember), Path(d) / "random.buffy", "a random table")
     assert abs(got["chain"] - t.loss) < 1e-6 and abs(got["grid"] - t.loss) < 1e-6
+
+
+def test_window_of_one_step_by_hand():
+    """The program knows the lengths before the arrivals, and which queues are empty after them."""
+    g, V = OPEN, np.zeros((len(OPEN.modes), OPEN.size))
+    x = np.stack(np.unravel_index(np.arange(g.size), g.shape))
+    labels = ((x > 0) * np.array([[1], [2], [4], [8]])).sum(axis=0)
+    for _ in range(300):
+        new = np.tile(g.cost, (len(V), 1))
+        for f in range(16):
+            here = labels == f
+            new += np.minimum(*(g.arrivals(V.ravel()[g.to[a][0][1]] * here) for a in (0, 1)))
+        d, V = new - V, new - new[0, 0]
+    low, room = Window(g, 1).solve(tol=1e-6)
+    assert abs(low - d.min() / g.rate) < 1e-6 and 0 <= room < 1e-6
+
+
+def test_window_bounds_every_table():
+    full = OPEN.solve()[0] / OPEN.rate
+    lows = [Window(OPEN, d).solve()[0] for d in (1, 2, 3, 4)]
+    assert full < lows[0] < lows[1] < lows[2] < lows[3]
+    exact = Window(OPEN, 1, label=lambda length: length).solve(tol=1e-5)[0]
+    assert abs(exact - full) < 2e-4                    # nothing is hidden: the bound of Grid
+    mem, rng = Memory(OPEN, SEES, 3), np.random.default_rng(2)
+    tables = [mem.improve(random_table(mem, rng), most=k) for k in (0, 3, 40, 40, 40)]
+    print(f"  every program at least {lows[3]:.5f}, tables {[round(t.loss, 5) for t in tables]}")
+    assert all(t.loss > lows[3] for t in tables)
 
 
 def simulate(change, remember, steps, seed):
