@@ -121,12 +121,17 @@ def load_jani(path: Path, consts: dict | None = None) -> Kernel:
     sv = dtmc.state_valuations
     manager = model.expression_manager
     values = {}
+    initial_value = {v["name"]: v.get("initial-value") for v in doc["variables"]}
     for name in state_vars:
         var = manager.get_variable(name)
-        if var.has_boolean_type():
-            values[name] = np.array(sv.get_boolean_values_states(var), dtype=np.int64)
-        else:
-            values[name] = np.array(sv.get_integer_values_states(var), dtype=np.int64)
+        get = (sv.get_boolean_values_states if var.has_boolean_type()
+               else sv.get_integer_values_states)
+        try:
+            values[name] = np.array(get(var), dtype=np.int64)
+        except IndexError:             # Storm leaves out a variable that is never written
+            if not isinstance(initial_value[name], (int, bool)):
+                raise
+            values[name] = np.full(n, int(initial_value[name]), dtype=np.int64)
 
     rewards = {}
     for r in rewards_declared:

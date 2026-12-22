@@ -1,0 +1,103 @@
+// Written by certsyn from xbar_pipe_sketch.buffy for the hardware "stages7" of xbar_pipe_sketch.toml.
+// The method is written stage by stage. The code chosen for the gaps:
+//   SWITCH: (mineq < 1) && (other > 1)
+//   BUSY: wait > 0
+//   COUNT: wait = wait - 1;
+//   START: wait = D - 1;
+
+const B = 4;        // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 7;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..1> wait = 0;
+    local int s1_1;
+    local int s1_2;
+    local int s1_3;
+    local int s1_4;
+    local int s1_5;
+    local int s1_6;
+    local bool s2_1;
+    local int s2_2;
+    local bool s2_3;
+    local int s2_4;
+    local bool s3_1;
+    local bool s3_2;
+    local bool s4_1;
+    local bool s4_2;
+    local bool old_cfg;
+    local bool old_wait;
+    local bool s5_1;
+    local bool s5_2;
+    local bool s5_3;
+    local bool s5_4;
+    local bool s5_5;
+    local bool s6_1;
+    local bool s6_2;
+    local bool s7_1;
+    local bool s7_2;
+
+    // stage 1
+    // queue lengths
+    s1_1 = backlog-p(v00);
+    s1_2 = backlog-p(v11);
+    s1_3 = backlog-p(v01);
+    s1_4 = backlog-p(v10);
+    s1_5 = ((backlog-p(v01) > 0) ? 1 : 0) + ((backlog-p(v10) > 0) ? 1 : 0);
+    s1_6 = ((backlog-p(v00) > 0) ? 1 : 0) + ((backlog-p(v11) > 0) ? 1 : 0);
+
+    // stage 2
+    s2_1 = s1_5 < 1;
+    s2_2 = s1_1 + s1_2;
+    s2_3 = s1_6 < 1;
+    s2_4 = s1_3 + s1_4;
+
+    // stage 3
+    s3_1 = s2_2 > 1;
+    s3_2 = s2_4 > 1;
+
+    // stage 4
+    s4_1 = s2_1 && s3_1;
+    s4_2 = s2_3 && s3_2;
+
+    // stage 5
+    // update of cfg, wait
+    old_cfg = cfg == 1;
+    old_wait = wait == 1;
+    s5_1 = old_wait || !s4_1;
+    s5_2 = !old_wait && s4_2;
+    s5_3 = old_cfg ? s5_1 : s5_2;
+    s5_4 = !old_wait && s4_1;
+    s5_5 = old_cfg ? s5_4 : s5_2;
+    cfg = s5_3 ? 1 : 0;
+    wait = s5_5 ? 1 : 0;
+
+    // stage 6
+    s6_1 = !old_wait && !s4_2;
+    s6_2 = !old_wait && !s4_1;
+
+    // stage 7
+    s7_1 = !old_cfg && s6_1;
+    s7_2 = old_cfg && s6_2;
+
+    // sending
+    if (s7_1) { move-p(v00, out0, 1); }
+    if (s7_1) { move-p(v11, out1, 1); }
+    if (s7_2) { move-p(v01, out1, 1); }
+    if (s7_2) { move-p(v10, out0, 1); }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.85, 2: 0.15};
+    traffic xbar.v11 ~ bernoulli(0.25);
+    traffic xbar.v01 ~ bernoulli(0.15);
+    traffic xbar.v10 ~ {0: 0.95, 2: 0.05};
+}
+
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

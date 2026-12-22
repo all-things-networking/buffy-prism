@@ -1,0 +1,106 @@
+# certsyn specification for models/xbar_pipe_sketch.buffy, a crossbar whose decision runs in a
+# switch pipeline. Minimise the fraction of packets lost over all four flows.
+
+program = "models/xbar_pipe_sketch.buffy"
+
+[symbols]
+mine   = { code = "mine" }          # packets the connection in use can send
+other  = { code = "other" }         # packets waiting for the other connection
+burst  = { code = "burst" }         # those of its bursty queue
+mineq  = { code = "mineq" }         # how many of its two queues are non-empty
+otherq = { code = "otherq" }
+cfg    = { code = "cfg" }           # the connection in use
+wait   = { code = "wait" }          # steps left of a change
+reg    = { code = "reg", written_by = "STATE" }
+
+[gap.SWITCH]
+forms = [
+    { text = "{mine} < {k}",            k = [2, 5, 1] },
+    { text = "{other} > {k}",           k = [1, 7, 1] },
+    { text = "{mine} + {k} < {other}",  k = [0, 6, 1] },
+    { text = "{burst} > {k}",           k = [1, 3, 1] },
+    { text = "{mineq} < {k}",           k = [1, 2, 1] },
+    { text = "{otherq} > {k}",          k = [0, 1, 1] },
+    { text = "{reg} >= {k}",            k = [1, 7, 1] },
+    { text = "{reg} >= ({cfg} == 1 ? {k} : {k} + 2)", k = [1, 5, 1] },
+]
+depth = 3
+beam = 5
+tie = 0.005
+
+# How the program keeps time. The first way is used if the condition does not read reg.
+[gap.STATE]
+options = [
+    { BUSY = "{wait} > 0", COUNT = "{wait} = {wait} - 1;", START = "{wait} = D - 1;", AFTER = "" },
+    # reg counts the sending steps since the change
+    { BUSY = "{wait} > 0", COUNT = "{wait} = {wait} - 1;", START = "{wait} = D - 1; {reg} = 0;", AFTER = "{reg} = {reg} < R ? {reg} + 1 : R;" },
+    # reg counts the steps in a row with an idle output
+    { BUSY = "{wait} > 0", COUNT = "{wait} = {wait} - 1;", START = "{wait} = D - 1; {reg} = 0;", AFTER = "{reg} = {mineq} < 2 ? ({reg} < R ? {reg} + 1 : R) : 0;" },
+    # reg counts all steps since the change, and doubles as the countdown
+    { BUSY = "{reg} < D - 1", COUNT = "{reg} = {reg} + 1;", START = "{reg} = 0;", AFTER = "{reg} = {reg} < R ? {reg} + 1 : R;" },
+]
+
+# Switch pipelines (src/certsyn/pipeline.py). At most two registers are updated together, with at
+# most four operations chained in the update, close to the largest register unit of Domino's
+# Banzai machine ("Pairs"). `stages` is the length of the pipeline and `reads` the number of
+# queue lengths read per step. Whether a queue is empty is known without a read.
+[hardware.stages3]
+stages = 3
+reads = 4
+registers = 2
+depth = 4
+
+[hardware.stages4]
+stages = 4
+reads = 4
+registers = 2
+depth = 4
+
+[hardware.stages5]
+stages = 5
+reads = 4
+registers = 2
+depth = 4
+
+[hardware.stages6]
+stages = 6
+reads = 4
+registers = 2
+depth = 4
+
+[hardware.stages7]
+stages = 7
+reads = 4
+registers = 2
+depth = 4
+
+[hardware.stages8]
+stages = 8
+reads = 4
+registers = 2
+depth = 4
+
+[hardware.reads2]
+stages = 8
+reads = 2
+registers = 2
+depth = 4
+
+[hardware.reads0]
+stages = 8
+reads = 0
+registers = 2
+depth = 4
+
+[bound]
+fill = { SWITCH = "coin == 1", BUSY = "wait > 0", COUNT = "wait = wait - 1;", START = "wait = D - 1;", AFTER = "" }
+hole = "ANY"
+
+[[cost]]
+name = "loss"
+reward = "all"
+queue = "xbar_v00"
+per = 0.8                      # packets arriving per step
+
+[objective]
+minimise = "loss"

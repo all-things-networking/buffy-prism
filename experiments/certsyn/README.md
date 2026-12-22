@@ -122,6 +122,31 @@ certificate, the first program is certified at 1.35e-8 (1.51x its exact tail); t
 a tighter template (see the note). The searches took between 15 seconds and 6.2 minutes, with
 three worker processes and two searches at once.
 
+**The same two programs in a switch pipeline**
+([`results/xbar_pipe_sketch.json`](results/xbar_pipe_sketch.json),
+[`results/sched_port_sketch.json`](results/sched_port_sketch.json)). The hardware can also limit
+the stages of a pipeline, the queue lengths read per step, and the registers. Each register is
+read and written in one stage. certsyn lays the program out in stages, writes it as staged Buffy
+code, checks that its chain is the same, and proves the staged program.
+
+| crossbar pipeline | synthesised condition for changing | proved loss |
+|---|---|---|
+| 3 stages | a timer; one register is both the countdown and the count | 5.923% |
+| 4 or 5 stages | `mineq < 1` | 2.801% |
+| 6 stages | `(mineq < 1) && (otherq > 0)` | 2.650% |
+| 7 stages | `(mineq < 1) && (other > 1)` | 2.637% |
+| 8 stages | `((mineq < 1) && (other > 1)) \|\| (mine + 3 < other)` | 2.475% |
+
+| scheduler hardware | synthesised program | proved tail |
+|---|---|---|
+| 1 read per step, no register | look at queue 0 only | 2.09e-7 |
+| 1 read, 1 one-bit register | take turns reading the queues | 1.14e-7 |
+| 1 read, 2 one-bit registers | take turns, and remember the last answer | 8.91e-9 |
+| 2 reads, no register | read both queues | 8.88e-9 |
+
+With two bits of memory, the scheduler that reads one length per step is proved within 1.0% of
+the lower bound over all programs. Each search took under a minute.
+
 ## How it works
 
 1. **Front end.** `buffyc-mc --target jani` compiles the program (holes passed as `-D NAME=v`);
@@ -160,6 +185,9 @@ three worker processes and two searches at once.
    candidate is compiled, its probability holes are fitted, and its costs are proved with a
    table certificate (one number per state, from a linear solve, checked in every state). A
    separate certificate bounds the objective from below over all programs that fill the gaps.
+7. **Pipelines** (`src/certsyn/pipeline.py`). A layout pass modelled on Domino's Banzai machine
+   assigns the operations of a method to stages. Candidates that do not fit are dropped before
+   they are compiled. A separate check tests the finished layout against the hardware limits.
 
 ## Running it
 
@@ -178,10 +206,14 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
                                        # with an empty --log-dir it synthesises anew (hours)
 .venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/xbar_sketch.toml
 .venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/sched_sketch.toml
-                                       # fill the gaps for every kind of hardware (about 10 min each);
+.venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/xbar_pipe_sketch.toml
+.venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/sched_port_sketch.toml
+                                       # fill the gaps for every kind of hardware (about 10 min each
+                                       # for the first two, 2 min each for the pipelines);
                                        # --template NAME then finds template certificates (about 5 min)
 .venv/bin/python tests/test_certsyn.py                     # unit tests
 .venv/bin/python tests/test_sketch.py                      # unit tests of code holes
+.venv/bin/python tests/test_pipeline.py                    # unit tests of the pipeline model
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
 
@@ -208,6 +240,10 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   counts). Four queues of 4 packets. Hardware: `lengths`, `flags`, `blind`.
 - `models/sched_sketch.buffy` + `sched_sketch.toml`: the two-flow scheduler with a gap `??SEE`
   for its condition and a probability hole on each side. Hardware: `adder`, `thresholds`.
+- `models/xbar_pipe_sketch.buffy` + `xbar_pipe_sketch.toml`: the crossbar with a second choice,
+  how the program keeps time. Hardware: pipelines of 3 to 8 stages, and 0, 2 or 4 reads.
+- `models/sched_port_sketch.buffy` + `sched_port_sketch.toml`: the scheduler with gaps for what
+  it reads and what it keeps. Hardware: one read per step with 0, 1 or 2 registers, or two reads.
 
 ## Limits of the prototype
 
@@ -222,6 +258,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 - The search over code is a beam search and can miss a better program. For the crossbar the
   proved loss is 1.16x to 2.77x the lower bound, and that bound is for programs that see every
   queue, so what the hardware hides can account for some of the gap.
+- The pipeline model has no delay between reading a queue length and acting on it. Its layout
+  pass is greedy and can reject a program that would fit.
 - Number holes are compile-time constants searched on a grid, one coordinate at a time.
   Giving up on a requirement after the coarse grid is a heuristic: it can reject a candidate
   whose certificate refinement would have accepted, never accept a wrong one.

@@ -1,0 +1,43 @@
+// The two-flow scheduler of sched_sketch.buffy for hardware that reads one queue length per step.
+// Two registers are available: turn, which can alternate the queue whose length is read, and
+// last, one remembered bit. When both queues are backlogged, the scheduler serves flow 0 with
+// probability PT where `see` is true and PF where it is false.
+// certsyn fills ??LOOK (what to read, and how `see` follows from it) and ??KEEP (what the
+// registers hold for the next step) from the program shapes in sched_port_sketch.toml, and fits
+// PT and PF. This file compiles only once the gaps are filled.
+
+const B = 40;
+const PT = 0.5;
+const PF = 0.5;
+
+sched(buffer ib0, buffer ib1, buffer ob) {
+    global int<0..1> turn = 0;
+    global int<0..1> last = 0;
+    local int len;
+    local bool now;
+    local bool see;
+    local int c;
+    ??LOOK
+    if (see) {
+        c ~ bernoulli(PT);
+    } else {
+        c ~ bernoulli(PF);
+    }
+    if (backlog-p(ib0) > 0 && (backlog-p(ib1) == 0 || c == 1)) {
+        move-p(ib0, ob, 1);
+    } else {
+        move-p(ib1, ob, 1);
+    }
+    ??KEEP
+}
+
+network {
+    capacity sched.ib0 = B;
+    capacity sched.ib1 = B;
+    phase on = 0 ~ on == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic sched.ib0 ~ on == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic sched.ib1 ~ bernoulli(0.35);
+}
+
+reward drops0: drops-p(sched.ib0);
+reward drops1: drops-p(sched.ib1);

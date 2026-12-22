@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from certsyn.bound import any_program
-from certsyn.sketch import Cond, finish, prove_template, search, value
+from certsyn.sketch import Cond, finish, pipeline_of, prove_template, search, value
 from certsyn.synth import Spec
 
 HERE = Path(__file__).parent
@@ -40,7 +40,7 @@ def main():
         row = done["hardware"][a.template]
         c = row["cond"]
         cond = Cond(c["code"], c["state"], frozenset(c["reads"]), c["size"],
-                    tuple(map(tuple, c["parts"])), tuple(c["ops"]))
+                    tuple(map(tuple, c["parts"])), tuple(c["ops"]))   # one form per part
         say(f"{name} / {a.template}: template certificates for {c['code']}")
         row["template"] = prove_template(spec, dict(row, cond=cond), spec.template["proof"],
                                          a.workers, log=say)
@@ -54,15 +54,19 @@ def main():
     say(f"{name}: no program that fills the sketch has {spec.minimise} below {b['bound']:.4g} "
         f"({b['states']} states, {b['seconds']} s)")
     done = {"spec": name, "objective": spec.minimise, "bound": b, "hardware": {}}
+    known: dict = {}
     for hw in a.hardware or spec.hardware:
-        say(f"{hw}:")
-        r = search(spec, hw, a.workers, log=say, bound=b["bound"])
+        say(f"{hw}: {spec.hardware[hw]}")
+        r = search(spec, hw, a.workers, log=say, bound=b["bound"], known=known)
         best, c = r.best, r.best["cond"]
         errors = sorted({x["error"] for x in r.rows if x.get("error")})
         path = RESULTS / f"{name}_{hw}.buffy"
         note = (f"Written by certsyn from {spec.program.name} for the hardware \"{hw}\" of "
                 f"{Path(a.spec).name}.")
-        f = finish(spec, best, path, note)
+        if pipeline_of(spec, hw):
+            note += "\nThe method is written stage by stage. The code chosen for the gaps:\n" + \
+                "\n".join(f"  {g}: {t}" for g, t in best["code"].items() if t)
+        f = finish(spec, best, path, note, hw)
         for n, x in spec.require.items():
             if f["proved"][n] > x:
                 raise SystemExit(f"{path.name}: {n} proved {f['proved'][n]} is above {x}")
@@ -77,6 +81,8 @@ def main():
                            for x in r.rows[:5]]}
         say(f"  {len(r.rows)} programs in {r.seconds:.0f} s, errors {errors}")
         say(f"  best: {best['code']} {best['H']}")
+        if "pipeline" in f:
+            say(f"  layout: {f['pipeline']}")
         say(f"  proved on the finished program: { {n: f'{x:.4g}' for n, x in f['proved'].items()} }"
             f", {g / b['bound']:.3f}x the lower bound")
         out.write_text(json.dumps(done, indent=1) + "\n")

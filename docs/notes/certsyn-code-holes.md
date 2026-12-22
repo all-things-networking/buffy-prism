@@ -83,6 +83,7 @@ Every identifier in a form must be a declared symbol, and each symbol names the 
 it needs. A search for given hardware uses only the symbols that hardware offers, and at most
 `comparisons` comparisons per step. A form can also need a unit of its own: the scheduler's
 `{q1} < {q0} + {k}` needs an adder. The register is updated only in programs that read it.
+Section 7 adds pipelines, which limit how the program is structured as well as what it reads.
 
 ## 4. The search
 
@@ -134,7 +135,79 @@ The bound covers conditions the grammar cannot express. It keeps the fixed part 
 so it says nothing about a crossbar with a third connection, for example. When the best
 candidate is within `tie` of the bound, the search stops.
 
-## 7. Results
+## 7. Pipelines
+
+A switch computes a decision in a pipeline of short stages.
+[`pipeline.py`](../../src/certsyn/pipeline.py) checks whether a whole method fits into one. The
+model follows the Banzai machine of Domino (Sivaraman et al., SIGCOMM 2016). One time step is
+one pass through the pipeline.
+
+| limit | meaning |
+|---|---|
+| `stages` | length of the pipeline; an operation uses results of earlier stages only |
+| `per_stage` | operations in one stage, outside the register updates |
+| `reads` | queue lengths read per step; all of them are read in one stage |
+| `registers` | registers that may be updated together |
+| `depth` | operations chained inside one register update |
+| `memory` | registers in the whole program |
+
+A register lives in one stage and is read and written there, once per step. This rule shapes
+the programs most. The crossbar reads `cfg` to know which queues to compare, and the comparison
+decides how `cfg` changes, so a direct translation needs the register at both ends of the
+pipeline.
+
+**Rewriting a program to fit.** The layout pass turns branches into selects, as Domino does. For
+a one-bit register such as `cfg` it can compute the decision for both values in the early
+stages, and let the register's stage pick one. For the condition
+`((mineq < 1) && (other > 1)) || (mine + 3 < other)`, stages 5 and 6 of the
+eight-stage result are:
+
+```c
+// stage 5
+s5_1 = s4_1 || s4_2;                       // change, if the connection is crossed
+s5_2 = s4_3 || s4_4;                       // change, if it is straight
+
+// stage 6: update of cfg and wait
+old_cfg = cfg == 1;
+old_wait = wait == 1;
+s6_1 = old_wait || !s5_1;
+s6_2 = !old_wait && s5_2;
+s6_3 = old_cfg ? s6_1 : s6_2;
+s6_4 = !old_wait && s5_1;
+s6_5 = old_cfg ? s6_4 : s6_2;
+cfg = s6_3 ? 1 : 0;
+wait = s6_5 ? 1 : 0;
+```
+
+Computing both cases needs the lengths of all four queues, so a program that looks at two queues
+in the source can use four reads on the hardware. With `reads = 2` such a program is rejected.
+
+**Reading one length by address.** A bit that is ready early can choose which length a port
+reads. A scheduler with one read per step can use this to alternate between its queues.
+
+**Checking the result.** `check` tests the finished layout against the limits, and uses
+only the stage of each value and what it is computed from. The staged program is then written as
+a Buffy method and compiled. Its chain must have the same states, probabilities and rewards as
+the chain of the program before the rewriting. The proved costs are those of the staged program.
+
+**In the search.** A candidate that does not fit is dropped before it is compiled, which takes a
+few milliseconds. A choice in the grammar can also fill several gaps at once, so the search
+picks how the program keeps its state. In
+[`xbar_pipe_sketch.toml`](../../experiments/certsyn/xbar_pipe_sketch.toml) one option keeps a
+countdown in `wait` and a count in `reg`, and another uses `reg` for both:
+
+```toml
+[gap.STATE]
+options = [
+    { BUSY = "{wait} > 0", COUNT = "{wait} = {wait} - 1;", START = "{wait} = D - 1; {reg} = 0;",
+      AFTER = "{reg} = {reg} < R ? {reg} + 1 : R;" },
+    { BUSY = "{reg} < D - 1", COUNT = "{reg} = {reg} + 1;", START = "{reg} = 0;",
+      AFTER = "{reg} = {reg} < R ? {reg} + 1 : R;" },
+    # ...
+]
+```
+
+## 8. Results
 
 **Crossbar.** Three kinds of hardware, one sketch, and the fraction of packets lost as the
 objective ([`results/xbar_sketch.json`](../../experiments/certsyn/results/xbar_sketch.json)).
@@ -196,7 +269,54 @@ the certified tail ends at 1.4e-6. The program itself is proved at 8.88e-9 by th
 certificate. A tighter template, or a search that leaves room for the template's slack when it
 picks the constants, would be the next thing to try.
 
-## 8. Checks
+**Crossbar in a pipeline.** Every pipeline here updates at most two registers together, with at
+most four chained operations
+([`results/xbar_pipe_sketch.json`](../../experiments/certsyn/results/xbar_pipe_sketch.json)).
+
+| stages | reads | synthesised condition for changing | proved loss |
+|---|---|---|---|
+| 3 | 4 | `reg >= (cfg == 1 ? 4 : 6)` | 5.923% |
+| 4 or 5 | 4 | `mineq < 1` | 2.801% |
+| 6 | 4 | `(mineq < 1) && (otherq > 0)` | 2.650% |
+| 7 | 4 | `(mineq < 1) && (other > 1)` | 2.637% |
+| 8 | 4 | `((mineq < 1) && (other > 1)) \|\| (mine + 3 < other)` | 2.475% |
+| 8 | 2 or 0 | `(mineq < 1) && (otherq > 0)` | 2.650% |
+
+- In three stages there is only room for a timer. The version with separate registers for the
+  countdown and the count needs three registers updated together, which the hardware cannot do.
+  The search picks the version that uses one register for both, and it loses as much as the
+  timer without pipeline limits.
+- From six stages on, the layout computes the decision for both connections.
+- The search found nothing better with a fifth stage, or with two reads instead of none.
+
+**Scheduler with one read per step.** The best condition in the results above compares both
+queues. Here the hardware reads one length per step
+([`results/sched_port_sketch.json`](../../experiments/certsyn/results/sched_port_sketch.json)).
+
+| reads | registers | synthesised program | proved tail |
+|---|---|---|---|
+| 1 | 0 | look at queue 0 only: `q0 >= 6` | 2.09e-7 |
+| 1 | 1 | take turns, and use this step's reading: `q0 >= 6` or `q1 < 37` | 1.14e-7 |
+| 1 | 2 | take turns, and remember the last answer: `q0 >= 6 \|\| q1 < 36` | 8.91e-9 |
+| 2 | 0 | read both: `q0 >= 6 \|\| q1 < 36` | 8.88e-9 |
+
+With two one-bit registers, the program acts on an answer that is one step old and is still
+proved within 1.0% of the lower bound over all programs, which may read everything. The two
+statements certsyn chose are:
+
+```c
+len = turn == 0 ? backlog-p(ib0) : backlog-p(ib1);
+now = turn == 0 ? len >= 6 : len < 36;
+see = now || last == 1;
+// ... serve flow 0 if see, and otherwise with probability 0.0012 ...
+last = now ? 1 : 0;
+turn = 1 - turn;
+```
+
+The shapes of these programs (read one queue, take turns, take turns and remember) are listed in
+the specification. The search picks the shape, the constants and the probabilities.
+
+## 9. Checks
 
 - The proved losses of the three finished crossbars are 2.474%, 2.650% and 5.923%. A simulator
   written by hand in Python, without Buffy, gives 2.476%, 2.656% and 5.945% over four runs of a
@@ -204,13 +324,22 @@ picks the constants, would be the next thing to try.
 - The unit tests ([`tests/test_sketch.py`](../../tests/test_sketch.py)) compare three other
   crossbar programs with the same simulator, check that the lower bound is below every program
   tried, and check that a grammar cannot name a quantity the hardware does not offer.
+- The pipeline tests ([`tests/test_pipeline.py`](../../tests/test_pipeline.py)) move single
+  values of a correct layout to a stage that is too early and require `check` to object each
+  time. They also compile 15 programs with up to three layouts each and compare the chains, and
+  compare a one-read scheduler with a second hand-written simulator.
 
-## 9. Limits
+## 10. Limits
 
 - One gap per sketch is searched over a grammar. Other gaps choose from a listed set of
   statements. Loops, new registers and new outputs have to be in the sketch.
 - Every candidate's chain is listed state by state, so the search covers sketches with up to
   some thousands of states.
-- The hardware model counts comparisons and limits what the code reads. It has no model of
-  pipeline stages, memory accesses per packet or timing.
+- One step is one pass through the pipeline. The delay between reading a queue length and acting
+  on it is not modelled, and neither are packets that pass through twice.
+- The layout pass is greedy and does not rearrange arithmetic, so it can reject a program that
+  would fit. Only one-bit registers are handled by computing both cases. Arrays and queue
+  filters are not supported.
+- `registers = 2` and `depth = 4` stand in for Domino's largest register unit. They do not
+  reproduce its circuit.
 - The crossbar is small: queues of four packets, two connections.

@@ -1,0 +1,74 @@
+// Written by certsyn from xbar_pipe_sketch.buffy for the hardware "stages4" of xbar_pipe_sketch.toml.
+// The method is written stage by stage. The code chosen for the gaps:
+//   SWITCH: mineq < 1
+//   BUSY: wait > 0
+//   COUNT: wait = wait - 1;
+//   START: wait = D - 1;
+
+const B = 4;        // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 7;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..1> wait = 0;
+    local int s1_1;
+    local int s1_2;
+    local bool old_cfg;
+    local bool old_wait;
+    local int s2_1;
+    local bool s2_2;
+    local bool s2_3;
+    local bool s2_4;
+    local int s2_5;
+    local bool s2_6;
+    local int s2_7;
+    local bool s3_1;
+    local bool s4_1;
+    local bool s4_2;
+
+    // stage 1
+    s1_1 = ((backlog-p(v01) > 0) ? 1 : 0) + ((backlog-p(v10) > 0) ? 1 : 0);
+    s1_2 = ((backlog-p(v00) > 0) ? 1 : 0) + ((backlog-p(v11) > 0) ? 1 : 0);
+
+    // stage 2
+    // update of cfg, wait
+    old_cfg = cfg == 1;
+    old_wait = wait == 1;
+    s2_1 = old_cfg ? s1_1 : s1_2;
+    s2_2 = s2_1 < 1;
+    s2_3 = s2_2 ? !old_cfg : old_cfg;
+    s2_4 = old_wait ? old_cfg : s2_3;
+    s2_5 = (old_wait ? 1 : 0) - 1;
+    s2_6 = old_wait || s2_2;
+    s2_7 = old_wait ? s2_5 : (s2_6 ? 1 : 0);
+    cfg = s2_4 ? 1 : 0;
+    wait = s2_7;
+
+    // stage 3
+    s3_1 = !old_wait && !s2_2;
+
+    // stage 4
+    s4_1 = !old_cfg && s3_1;
+    s4_2 = old_cfg && s3_1;
+
+    // sending
+    if (s4_1) { move-p(v00, out0, 1); }
+    if (s4_1) { move-p(v11, out1, 1); }
+    if (s4_2) { move-p(v01, out1, 1); }
+    if (s4_2) { move-p(v10, out0, 1); }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.85, 2: 0.15};
+    traffic xbar.v11 ~ bernoulli(0.25);
+    traffic xbar.v01 ~ bernoulli(0.15);
+    traffic xbar.v10 ~ {0: 0.95, 2: 0.05};
+}
+
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

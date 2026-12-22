@@ -1,0 +1,75 @@
+// Written by certsyn from sched_port_sketch.buffy for the hardware "one_read_two_registers" of sched_port_sketch.toml.
+// The method is written stage by stage. The code chosen for the gaps:
+//   LOOK: len = turn == 0 ? backlog-p(ib0) : backlog-p(ib1); now = turn == 0 ? len >= 6 : len < 36; see = now || last == 1;
+//   KEEP: last = now ? 1 : 0; turn = 1 - turn;
+
+const B = 40;
+const PT = 1;
+const PF = 0.0012;
+
+sched(buffer ib0, buffer ib1, buffer ob) {
+    global int<0..1> turn = 0;
+    global int<0..1> last = 0;
+    local int s1_1_d;
+    local bool s1_1;
+    local bool old_turn;
+    local int s2_1;
+    local bool s3_1;
+    local bool s3_2;
+    local bool s4_1;
+    local bool old_last;
+    local bool s6_1;
+    local bool s7_1;
+    local bool s8_1;
+    local bool s9_1;
+
+    // stage 1
+    s1_1_d ~ bernoulli(0.0012);
+    s1_1 = s1_1_d == 1;
+    // update of turn
+    old_turn = turn == 1;
+    turn = !old_turn ? 1 : 0;
+
+    // stage 2
+    // queue lengths
+    s2_1 = old_turn ? backlog-p(ib1) : backlog-p(ib0);
+
+    // stage 3
+    s3_1 = s2_1 < 36;
+    s3_2 = s2_1 >= 6;
+
+    // stage 4
+    s4_1 = old_turn ? s3_1 : s3_2;
+
+    // stage 5
+    // update of last
+    old_last = last == 1;
+    last = s4_1 ? 1 : 0;
+
+    // stage 6
+    s6_1 = old_last || s4_1;
+
+    // stage 7
+    s7_1 = s6_1 || s1_1;
+
+    // stage 8
+    s8_1 = s7_1 || !(backlog-p(ib1) > 0);
+
+    // stage 9
+    s9_1 = (backlog-p(ib0) > 0) && s8_1;
+
+    // sending
+    if (s9_1) { move-p(ib0, ob, 1); }
+    if (!s9_1) { move-p(ib1, ob, 1); }
+}
+
+network {
+    capacity sched.ib0 = B;
+    capacity sched.ib1 = B;
+    phase on = 0 ~ on == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic sched.ib0 ~ on == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic sched.ib1 ~ bernoulli(0.35);
+}
+
+reward drops0: drops-p(sched.ib0);
+reward drops1: drops-p(sched.ib1);

@@ -1,0 +1,1078 @@
+{
+ "spec": "xbar_pipe_sketch",
+ "objective": "loss",
+ "bound": {
+  "bound": 0.02138317227808076,
+  "weight": 0.0,
+  "states": 36408,
+  "stages": 6,
+  "seconds": 2.3
+ },
+ "hardware": {
+  "stages3": {
+   "code": {
+    "SWITCH": "reg >= (cfg == 1 ? 4 : 4 + 2)",
+    "BUSY": "reg < D - 1",
+    "COUNT": "reg = reg + 1;",
+    "START": "reg = 0;",
+    "AFTER": "reg = reg < R ? reg + 1 : R;"
+   },
+   "H": {},
+   "cond": {
+    "code": "reg >= (cfg == 1 ? 4 : 4 + 2)",
+    "state": null,
+    "reads": [
+     "cfg",
+     "reg"
+    ],
+    "size": 9,
+    "parts": [
+     [
+      "{reg} >= ({cfg} == 1 ? {k} : {k} + 2)",
+      4
+     ]
+    ],
+    "ops": []
+   },
+   "programs": 43,
+   "errors": [],
+   "seconds": 13.2,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 19,
+     "do_not_fit": 42,
+     "best": 0.05922631743320034,
+     "seconds": 5.0
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 24,
+     "do_not_fit": 840,
+     "best": 0.05922631743320034,
+     "seconds": 13.1
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 0,
+     "do_not_fit": 0,
+     "best": 0.05922631743320034,
+     "seconds": 13.1
+    }
+   ],
+   "finished": {
+    "states": 5700,
+    "proved": {
+     "loss": 0.05922631743320034
+    },
+    "computed": {
+     "loss": 0.05922631743314269
+    },
+    "pipeline": {
+     "stages": 3,
+     "reads": 0,
+     "operations": 13,
+     "registers_together": 2,
+     "update_depth": 4,
+     "copies": []
+    }
+   },
+   "over_bound": 2.769762908093456,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "reg >= (cfg == 1 ? 4 : 4 + 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.05922631743320034
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= (cfg == 1 ? 3 : 3 + 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.05938321035429188
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= (cfg == 1 ? 5 : 5 + 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.06253901684624767
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= 5",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.08171960270591849
+    },
+    {
+     "code": {
+      "SWITCH": "(reg >= 5) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.08171960270591849
+    }
+   ]
+  },
+  "stages4": {
+   "code": {
+    "SWITCH": "mineq < 1",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "mineq < 1",
+    "state": null,
+    "reads": [
+     "mineq"
+    ],
+    "size": 3,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ]
+    ],
+    "ops": []
+   },
+   "programs": 50,
+   "errors": [],
+   "seconds": 4.3,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 26,
+     "do_not_fit": 35,
+     "best": 0.028009346817136713,
+     "seconds": 1.1
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 24,
+     "do_not_fit": 960,
+     "best": 0.028009346817136713,
+     "seconds": 4.2
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 0,
+     "do_not_fit": 0,
+     "best": 0.028009346817136713,
+     "seconds": 4.2
+    }
+   ],
+   "finished": {
+    "states": 566,
+    "proved": {
+     "loss": 0.028009346817136713
+    },
+    "computed": {
+     "loss": 0.028009346817079873
+    },
+    "pipeline": {
+     "stages": 4,
+     "reads": 0,
+     "operations": 12,
+     "registers_together": 2,
+     "update_depth": 4,
+     "copies": []
+    }
+   },
+   "over_bound": 1.309877994381977,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "mineq < 1",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= (cfg == 1 ? 4 : 4 + 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.05922631743320034
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= (cfg == 1 ? 3 : 3 + 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.05938321035429188
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= (cfg == 1 ? 5 : 5 + 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.06253901684624767
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= 5",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.08171960270591849
+    }
+   ]
+  },
+  "stages5": {
+   "code": {
+    "SWITCH": "mineq < 1",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "mineq < 1",
+    "state": null,
+    "reads": [
+     "mineq"
+    ],
+    "size": 3,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ]
+    ],
+    "ops": []
+   },
+   "programs": 52,
+   "errors": [],
+   "seconds": 9.6,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 38,
+     "do_not_fit": 23,
+     "best": 0.028009346817136713,
+     "seconds": 1.4
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 14,
+     "do_not_fit": 874,
+     "best": 0.028009346817136713,
+     "seconds": 6.5
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 0,
+     "do_not_fit": 888,
+     "best": 0.028009346817136713,
+     "seconds": 9.5
+    }
+   ],
+   "finished": {
+    "states": 566,
+    "proved": {
+     "loss": 0.028009346817136713
+    },
+    "computed": {
+     "loss": 0.028009346817079873
+    },
+    "pipeline": {
+     "stages": 4,
+     "reads": 0,
+     "operations": 12,
+     "registers_together": 2,
+     "update_depth": 4,
+     "copies": []
+    }
+   },
+   "over_bound": 1.309877994381977,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "mineq < 1",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    },
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.028009346817139392
+    },
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.028955377716966078
+    },
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (reg >= 3)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.03146077334924667
+    },
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) || (reg >= 7)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.03551174478718298
+    }
+   ]
+  },
+  "stages6": {
+   "code": {
+    "SWITCH": "(mineq < 1) && (otherq > 0)",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "(mineq < 1) && (otherq > 0)",
+    "state": null,
+    "reads": [
+     "mineq",
+     "otherq"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{otherq} > {k}",
+      0
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 92,
+   "errors": [],
+   "seconds": 12.1,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 38,
+     "do_not_fit": 23,
+     "best": 0.028009346817136713,
+     "seconds": 0.2
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 40,
+     "do_not_fit": 848,
+     "best": 0.026497451000205348,
+     "seconds": 6.8
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 14,
+     "do_not_fit": 774,
+     "best": 0.026497451000205348,
+     "seconds": 12.0
+    }
+   ],
+   "finished": {
+    "states": 564,
+    "proved": {
+     "loss": 0.026497451000205348
+    },
+    "computed": {
+     "loss": 0.026497451000147703
+    },
+    "pipeline": {
+     "stages": 6,
+     "reads": 0,
+     "operations": 17,
+     "registers_together": 2,
+     "update_depth": 2,
+     "copies": [
+      "cfg",
+      "wait"
+     ]
+    }
+   },
+   "over_bound": 1.2391730588714884,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (otherq > 0)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.02649745100020599
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.026497451000207548
+    },
+    {
+     "code": {
+      "SWITCH": "mineq < 1",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    },
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (mineq < 2)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    }
+   ]
+  },
+  "stages7": {
+   "code": {
+    "SWITCH": "(mineq < 1) && (other > 1)",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "(mineq < 1) && (other > 1)",
+    "state": null,
+    "reads": [
+     "mineq",
+     "other"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{other} > {k}",
+      1
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 252,
+   "errors": [],
+   "seconds": 22.0,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 44,
+     "do_not_fit": 17,
+     "best": 0.028009346817136713,
+     "seconds": 1.0
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 142,
+     "do_not_fit": 458,
+     "best": 0.026366362462464224,
+     "seconds": 15.2
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 66,
+     "do_not_fit": 622,
+     "best": 0.026366362462464224,
+     "seconds": 21.9
+    }
+   ],
+   "finished": {
+    "states": 562,
+    "proved": {
+     "loss": 0.026366362462464224
+    },
+    "computed": {
+     "loss": 0.026366362462406385
+    },
+    "pipeline": {
+     "stages": 7,
+     "reads": 4,
+     "operations": 19,
+     "registers_together": 2,
+     "update_depth": 2,
+     "copies": [
+      "cfg",
+      "wait"
+     ]
+    }
+   },
+   "over_bound": 1.233042605633009,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (other > 1)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026366362462464224
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (other > 1)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026366362462464224
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (other > 1)) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.02636636246246589
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (other > 1)) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.026366362462467163
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (other > 1)) && (reg >= 3)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.026366362462467194
+    }
+   ]
+  },
+  "stages8": {
+   "code": {
+    "SWITCH": "((mineq < 1) && (other > 1)) || (mine + 3 < other)",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "((mineq < 1) && (other > 1)) || (mine + 3 < other)",
+    "state": null,
+    "reads": [
+     "mine",
+     "mineq",
+     "other"
+    ],
+    "size": 13,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{other} > {k}",
+      1
+     ],
+     [
+      "{mine} + {k} < {other}",
+      3
+     ]
+    ],
+    "ops": [
+     "&&",
+     "||"
+    ]
+   },
+   "programs": 524,
+   "errors": [],
+   "seconds": 33.9,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 44,
+     "do_not_fit": 17,
+     "best": 0.028009346817136713,
+     "seconds": 0.2
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 310,
+     "do_not_fit": 290,
+     "best": 0.026366362462464224,
+     "seconds": 13.3
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 170,
+     "do_not_fit": 440,
+     "best": 0.024740926451838403,
+     "seconds": 33.8
+    }
+   ],
+   "finished": {
+    "states": 1176,
+    "proved": {
+     "loss": 0.024740926451838403
+    },
+    "computed": {
+     "loss": 0.024740926451805024
+    },
+    "pipeline": {
+     "stages": 8,
+     "reads": 4,
+     "operations": 25,
+     "registers_together": 2,
+     "update_depth": 2,
+     "copies": [
+      "cfg",
+      "wait"
+     ]
+    }
+   },
+   "over_bound": 1.1570278782816326,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (other > 1)) || (mine + 3 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.024740926451838403
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) || (mine + 3 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.024956660362932547
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (other > 1)) || (mine + 2 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.025167135965073265
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) || (mine + 2 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.02517228442716652
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (other > 1)) || (mine + 4 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.025412187867530137
+    }
+   ]
+  },
+  "reads2": {
+   "code": {
+    "SWITCH": "(mineq < 1) && (otherq > 0)",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "(mineq < 1) && (otherq > 0)",
+    "state": null,
+    "reads": [
+     "mineq",
+     "otherq"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{otherq} > {k}",
+      0
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 118,
+   "errors": [],
+   "seconds": 13.5,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 26,
+     "do_not_fit": 35,
+     "best": 0.028009346817136713,
+     "seconds": 0.3
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 64,
+     "do_not_fit": 920,
+     "best": 0.026497451000205348,
+     "seconds": 9.6
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 28,
+     "do_not_fit": 760,
+     "best": 0.026497451000205348,
+     "seconds": 13.4
+    }
+   ],
+   "finished": {
+    "states": 564,
+    "proved": {
+     "loss": 0.026497451000205348
+    },
+    "computed": {
+     "loss": 0.026497451000147703
+    },
+    "pipeline": {
+     "stages": 6,
+     "reads": 0,
+     "operations": 17,
+     "registers_together": 2,
+     "update_depth": 2,
+     "copies": [
+      "cfg",
+      "wait"
+     ]
+    }
+   },
+   "over_bound": 1.2391730588714884,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (otherq > 0)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (mineq < 1)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (mineq < 2)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (otherq > 0)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.02649745100020599
+    }
+   ]
+  },
+  "reads0": {
+   "code": {
+    "SWITCH": "(mineq < 1) && (otherq > 0)",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "(mineq < 1) && (otherq > 0)",
+    "state": null,
+    "reads": [
+     "mineq",
+     "otherq"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{otherq} > {k}",
+      0
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 97,
+   "errors": [],
+   "seconds": 8.7,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 23,
+     "do_not_fit": 38,
+     "best": 0.028009346817136713,
+     "seconds": 0.2
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 52,
+     "do_not_fit": 932,
+     "best": 0.026497451000205348,
+     "seconds": 4.6
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 22,
+     "do_not_fit": 766,
+     "best": 0.026497451000205348,
+     "seconds": 8.7
+    }
+   ],
+   "finished": {
+    "states": 564,
+    "proved": {
+     "loss": 0.026497451000205348
+    },
+    "computed": {
+     "loss": 0.026497451000147703
+    },
+    "pipeline": {
+     "stages": 6,
+     "reads": 0,
+     "operations": 17,
+     "registers_together": 2,
+     "update_depth": 2,
+     "copies": [
+      "cfg",
+      "wait"
+     ]
+    }
+   },
+   "over_bound": 1.2391730588714884,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (otherq > 0)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (mineq < 1)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (mineq < 2)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (otherq > 0)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.02649745100020599
+    }
+   ]
+  }
+ }
+}

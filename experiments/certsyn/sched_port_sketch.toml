@@ -1,0 +1,91 @@
+# certsyn specification for models/sched_port_sketch.buffy, a scheduler that can read one queue
+# length per step. Same traffic, requirements and objective as sched3.toml.
+
+program = "models/sched_port_sketch.buffy"
+
+[policy]
+holes = ["PT", "PF"]           # probability of serving flow 0 where `see` is true / false
+starts = [[1.0, 0.5], [0.5, 1.0]]
+
+[symbols]
+q0   = { code = "backlog-p(ib0)" }
+q1   = { code = "backlog-p(ib1)" }
+len  = { code = "len" }        # locals of the sketch
+now  = { code = "now" }
+see  = { code = "see" }
+turn = { code = "turn" }       # registers
+last = { code = "last" }
+
+# Program shapes. Each fills both gaps; its constants k and j are searched.
+[gap.SHAPE]
+forms = [
+    # Read one queue only.
+    { fill = { LOOK = "{see} = {q0} >= {k};", KEEP = "" }, constants = { k = [4, 10, 16] } },
+    { fill = { LOOK = "{see} = {q1} < {k};", KEEP = "" }, constants = { k = [20, 28, 36] } },
+    # Read both.
+    { fill = { LOOK = "{see} = {q0} >= {k} || {q1} < {j};", KEEP = "" }, constants = { k = [4, 10], j = [28, 36] } },
+    # Take turns, and use only what was read in this step.
+    { fill = { LOOK = "{len} = {turn} == 0 ? {q0} : {q1}; {see} = {turn} == 0 ? {len} >= {k} : {len} < {j};", KEEP = "{turn} = 1 - {turn};" }, constants = { k = [4, 10], j = [28, 36] } },
+    # Take turns, and remember the last step's answer about the other queue.
+    { fill = { LOOK = "{len} = {turn} == 0 ? {q0} : {q1}; {now} = {turn} == 0 ? {len} >= {k} : {len} < {j}; {see} = {now} || {last} == 1;", KEEP = "{last} = {now} ? 1 : 0; {turn} = 1 - {turn};" }, constants = { k = [4, 10], j = [28, 36] } },
+    { fill = { LOOK = "{len} = {turn} == 0 ? {q0} : {q1}; {now} = {turn} == 0 ? {len} >= {k} : {len} < {j}; {see} = {now} && {last} == 1;", KEEP = "{last} = {now} ? 1 : 0; {turn} = 1 - {turn};" }, constants = { k = [4, 10], j = [28, 36] } },
+]
+refine = [4, 2, 1]
+tie = 0.01
+
+# Pipelines (src/certsyn/pipeline.py) that differ in the queue lengths read per step (`reads`)
+# and in the number of registers (`memory`).
+[hardware.one_read_no_register]
+reads = 1
+memory = 0
+
+[hardware.one_read_one_register]
+reads = 1
+memory = 1
+depth = 4
+
+[hardware.one_read_two_registers]
+reads = 1
+memory = 2
+depth = 4
+
+[hardware.two_reads_no_register]
+reads = 2
+memory = 0
+
+[bound]                        # the free decision for the lower bound over all programs
+fill = { LOOK = "see = true;", KEEP = "" }
+hole = "PT"
+binding = "loss1"
+
+[template]
+queues = ["sched_ib0", "sched_ib1"]
+modes = ["on"]
+
+[[cost]]
+name = "loss0"
+reward = "drops0"
+queue = "sched_ib0"
+per = 0.5
+
+[[cost]]
+name = "loss1"
+reward = "drops1"
+queue = "sched_ib1"
+per = 0.35
+
+[[cost]]
+name = "tail0"
+tail = "sched_ib0"
+at = 20
+
+[[require]]
+cost = "loss0"
+max = 1e-5
+
+[[require]]
+cost = "loss1"
+max = 1e-5
+
+[objective]
+minimise = "tail0"

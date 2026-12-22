@@ -216,3 +216,9 @@ an hour without finishing, past the 120 s time limit.
   method (the joint problem is bilinear and the search can stop at a local optimum).
 - Code holes ([`certsyn-code-holes.md`](certsyn-code-holes.md)) are conditions from a grammar and
   register updates from a list. Loops and new state are not synthesised.
+- The pipeline model follows Domino and its Banzai machine (Sivaraman et al., *Packet
+  Transactions*, SIGCOMM 2016): state is local to a stage, registers that depend on each other
+  are updated together, and a program either fits or is rejected. Chipmunk (Gao et al., *Switch
+  Code Generation Using Program Synthesis*, SIGCOMM 2020) synthesises switch code that implements
+  a given program. certsyn searches for the program itself, under a performance objective, and
+  uses a layout pass much simpler than Chipmunk's to decide what fits.

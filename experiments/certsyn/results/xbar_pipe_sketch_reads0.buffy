@@ -1,0 +1,88 @@
+// Written by certsyn from xbar_pipe_sketch.buffy for the hardware "reads0" of xbar_pipe_sketch.toml.
+// The method is written stage by stage. The code chosen for the gaps:
+//   SWITCH: (mineq < 1) && (otherq > 0)
+//   BUSY: wait > 0
+//   COUNT: wait = wait - 1;
+//   START: wait = D - 1;
+
+const B = 4;        // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 7;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..1> wait = 0;
+    local int s1_1;
+    local int s1_2;
+    local bool s2_1;
+    local bool s2_2;
+    local bool s2_3;
+    local bool s2_4;
+    local bool s3_1;
+    local bool s3_2;
+    local bool old_cfg;
+    local bool old_wait;
+    local bool s4_1;
+    local bool s4_2;
+    local bool s4_3;
+    local bool s4_4;
+    local bool s4_5;
+    local bool s5_1;
+    local bool s5_2;
+    local bool s6_1;
+    local bool s6_2;
+
+    // stage 1
+    s1_1 = ((backlog-p(v01) > 0) ? 1 : 0) + ((backlog-p(v10) > 0) ? 1 : 0);
+    s1_2 = ((backlog-p(v00) > 0) ? 1 : 0) + ((backlog-p(v11) > 0) ? 1 : 0);
+
+    // stage 2
+    s2_1 = s1_1 < 1;
+    s2_2 = s1_2 > 0;
+    s2_3 = s1_2 < 1;
+    s2_4 = s1_1 > 0;
+
+    // stage 3
+    s3_1 = s2_1 && s2_2;
+    s3_2 = s2_3 && s2_4;
+
+    // stage 4
+    // update of cfg, wait
+    old_cfg = cfg == 1;
+    old_wait = wait == 1;
+    s4_1 = old_wait || !s3_1;
+    s4_2 = !old_wait && s3_2;
+    s4_3 = old_cfg ? s4_1 : s4_2;
+    s4_4 = !old_wait && s3_1;
+    s4_5 = old_cfg ? s4_4 : s4_2;
+    cfg = s4_3 ? 1 : 0;
+    wait = s4_5 ? 1 : 0;
+
+    // stage 5
+    s5_1 = !old_wait && !s3_2;
+    s5_2 = !old_wait && !s3_1;
+
+    // stage 6
+    s6_1 = !old_cfg && s5_1;
+    s6_2 = old_cfg && s5_2;
+
+    // sending
+    if (s6_1) { move-p(v00, out0, 1); }
+    if (s6_1) { move-p(v11, out1, 1); }
+    if (s6_2) { move-p(v01, out1, 1); }
+    if (s6_2) { move-p(v10, out0, 1); }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.85, 2: 0.15};
+    traffic xbar.v11 ~ bernoulli(0.25);
+    traffic xbar.v01 ~ bernoulli(0.15);
+    traffic xbar.v10 ~ {0: 0.95, 2: 0.05};
+}
+
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);
