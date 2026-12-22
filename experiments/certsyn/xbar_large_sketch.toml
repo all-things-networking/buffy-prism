@@ -1,0 +1,63 @@
+# certsyn specification for models/xbar_large_sketch.buffy, the crossbar with larger queues. The
+# search of guide.py scores every pair of comparisons at once, so the grammar can be large.
+# Minimise the fraction of packets lost over all four flows.
+
+program = "models/xbar_large_sketch.buffy"
+
+[symbols]
+mine   = { code = "mine",   reads = "lengths" }     # packets the connection in use can send
+other  = { code = "other",  reads = "lengths" }     # packets waiting for the other connection
+mineq  = { code = "mineq",  reads = "flags" }       # how many of its two queues are non-empty
+otherq = { code = "otherq", reads = "flags" }
+own0   = { code = "own0",   reads = "lengths" }     # the queues of the connection in use
+own1   = { code = "own1",   reads = "lengths" }
+oth0   = { code = "oth0",   reads = "lengths" }     # the queues of the other connection
+oth1   = { code = "oth1",   reads = "lengths" }
+cfg    = { code = "cfg" }                           # the connection in use
+
+[gap.SWITCH]
+forms = [
+    { text = "{mineq} < {k}",                 k = [1, 2, 1] },
+    { text = "{otherq} > {k}",                k = [0, 1, 1] },
+    { text = "{mine} < {k}",                  k = [1, 24, 1] },
+    { text = "{other} > {k}",                 k = [0, 31, 1] },
+    { text = "{mine} + {k} < {other}",        k = [-8, 24, 1] },
+    { text = "{own0} < {k}",                  k = [1, 16, 1] },
+    { text = "{own1} < {k}",                  k = [1, 16, 1] },
+    { text = "{oth0} >= {k}",                 k = [1, 16, 1] },
+    { text = "{oth1} >= {k}",                 k = [1, 16, 1] },
+    { text = "max({oth0}, {oth1}) >= {k}",    k = [1, 16, 1] },
+    { text = "max({own0}, {own1}) < {k}",     k = [1, 16, 1] },
+    { text = "max({own0}, {own1}) + {k} < max({oth0}, {oth1})", k = [-8, 16, 1] },
+    { text = "{oth0} + 2 * {cfg} >= {k}",     k = [2, 18, 1] },
+    { text = "{oth1} + 2 * {cfg} >= {k}",     k = [2, 18, 1] },
+    { text = "{oth0} >= {k} + 2 * {cfg}",     k = [1, 16, 1] },
+    { text = "{oth1} >= {k} + 2 * {cfg}",     k = [1, 16, 1] },
+    { text = "{cfg} < {k}",                   k = [1, 1, 1] },
+    { text = "{cfg} >= {k}",                  k = [1, 1, 1] },
+]
+depth = 4
+
+[gap.REMEMBER]
+options = [""]
+
+[hardware.lengths]
+offers = ["lengths", "flags"]
+comparisons = 4
+
+[hardware.flags]
+offers = ["flags"]
+comparisons = 2
+
+[bound]
+fill = { SWITCH = "coin == 1", REMEMBER = "" }
+hole = "ANY"
+
+[[cost]]
+name = "loss"
+reward = "all"
+queue = "xbar_v00"
+per = 1.58                     # packets arriving per step
+
+[objective]
+minimise = "loss"

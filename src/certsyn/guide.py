@@ -1,0 +1,285 @@
+"""Search for a condition, guided by the best possible choices.
+
+The beam search of sketch.py evaluates every candidate. Here one exact solution scores all of
+them at once. Leave the condition open and solve for the best choice in every state (grid.py).
+The solution gives the *regret* r(x, a) of making choice a in state x: how much that costs in the
+long run if every later choice is the best one. The loss of any program C is then exactly
+
+    cost(C) = cost(best) + sum over x of  D_C(x) r(x, C(x)),
+
+where D_C(x) is how often C visits x. D_C is unknown before C is evaluated, but programs that are
+nearly as good visit similar states. So the search scores candidates with the frequencies of
+programs it has already evaluated, evaluates the few best exactly, adds their frequencies, and
+repeats. (Imitation learning uses the same loop to turn a policy into a decision tree.)
+
+With w(x) = D(x) (r(x, 1) - r(x, 0)), the score of a condition is the sum of w over the states
+where it holds. For `a && b` that is a' diag(w) b, so one matrix product scores every pair of
+comparisons, and `a || b` follows from a + b - ab. Longer conditions join good shorter ones in the
+same way.
+
+The scores only choose what to evaluate. Each program that is evaluated gets proved bounds from
+`Grid.solve`, and the solution with the condition left open is a lower bound for all of them.
+"""
+
+from __future__ import annotations
+
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .grid import Grid
+from .sketch import (Cond, _method, _python, comparisons, completions, fill, join, place,
+                     set_constants)
+
+
+@dataclass
+class Skeleton:
+    """The sketch with one choice for the gaps other than the condition, which is left open."""
+    code: dict                       # the other gaps
+    grid: Grid
+    bound: float                     # proved lower bound over all programs, per step
+    V: np.ndarray
+    regret: np.ndarray               # cost of choosing 1 rather than 0, in each free state
+    free: np.ndarray                 # flat indices of the states where the choice matters
+    of: np.ndarray                   # the class of each free state: equal symbol values
+    table: dict                      # symbol -> its value in each class
+    start: np.ndarray                # frequencies under the best choices
+
+
+@dataclass
+class Result:
+    rows: list[dict]                 # evaluated programs, best first
+    bound: float                     # over all programs, in the units of the objective
+    scored: int                      # conditions scored
+    seconds: float
+    trace: list[dict] = field(default_factory=list)
+
+    def by_size(self) -> dict[int, dict]:
+        """The best program for each number of comparisons."""
+        out: dict[int, dict] = {}
+        for r in self.rows:
+            out.setdefault(r["cond"].comparisons, r)
+        return dict(sorted(out.items()))
+
+
+def _objective(spec):
+    return next(c for c in spec.costs if c.name == spec.minimise)
+
+
+def skeleton(spec, text: str, code: dict, gap: str, symbols, tol: float) -> Skeleton:
+    choice = spec.bound["hole"]
+    g = Grid(fill(text, {**code, gap: spec.bound["fill"][gap]}), _method(text),
+             _objective(spec).reward, choice)
+    lo, _, V = g.solve(tol=tol)
+    A = g.after(V, g.to[1]) - g.after(V, g.to[0])
+    free = np.flatnonzero(np.any([a != b for (_, a), (_, b) in zip(g.to[0], g.to[1])], axis=0))
+    key, values = np.zeros(len(free), dtype=np.int64), {}
+    for s in symbols:
+        values[s] = v = g.symbol(spec.symbols[s]["code"]).ravel()[free]
+        key = key * (int(v.max()) - int(v.min()) + 1) + v - int(v.min())
+    _, first, of = np.unique(key, return_index=True, return_inverse=True)
+    table = {s: v[first] for s, v in values.items()}
+    pick = np.zeros(V.size, dtype=bool)
+    pick[free] = A.ravel()[free] < 0
+    D = g.frequencies(g.choose(pick.reshape(V.shape)), tol=1e-7)
+    return Skeleton(code, g, lo, V, A.ravel()[free], free, of.ravel(), table, D.ravel()[free])
+
+
+def _holds(sk: Skeleton, spec, cond: Cond, consts: dict) -> np.ndarray:
+    """Where the condition is true, per class."""
+    names = {spec.symbols[s]["code"]: v for s, v in sk.table.items()} | consts
+    n = len(next(iter(sk.table.values())))
+    names |= {"min": np.minimum, "max": np.maximum}
+    v = eval(_python(cond.code), {"__builtins__": {}}, names)      # built from declared symbols
+    return np.broadcast_to(np.asarray(v, dtype=bool), n)
+
+
+# A condition is a tree: the index of a comparison, or (op, left, right).
+
+def _truth(t, F: np.ndarray) -> np.ndarray:
+    if not isinstance(t, tuple):
+        return F[t]
+    a, b = _truth(t[1], F), _truth(t[2], F)
+    return a * b if t[0] == "&&" else np.maximum(a, b)
+
+
+def _cond(t, atoms: list[Cond]) -> Cond:
+    return join(_cond(t[1], atoms), _cond(t[2], atoms), t[0]) if isinstance(t, tuple) else atoms[t]
+
+
+def _leaves(t, path=()):
+    if isinstance(t, tuple):
+        return _leaves(t[1], (*path, 1)) + _leaves(t[2], (*path, 2))
+    return [path]
+
+
+def _swap(t, path, new):
+    if not path:
+        return new
+    return tuple(_swap(x, path[1:], new) if i == path[0] else x for i, x in enumerate(t))
+
+
+def polish(t, w: np.ndarray, F: np.ndarray, ones: np.ndarray, sweeps: int = 6):
+    """Replace one comparison of the tree at a time by the best one for it, until none helps.
+    A tree of && and || is monotone in each of its comparisons x: it equals lo + x (hi - lo),
+    with lo and hi its values for x = 0 and x = 1. So one product scores every replacement."""
+    score = float(_truth(t, F) @ w)
+    for _ in range(sweeps):
+        before = score
+        for path in _leaves(t):
+            G = np.vstack([F, 0 * ones, ones])
+            lo = _truth(_swap(t, path, len(F)), G)
+            hi = _truth(_swap(t, path, len(F) + 1), G)
+            gain = F @ (w * (hi - lo))
+            k = int(gain.argmin())
+            new = float(lo @ w + gain[k])
+            if new < score - 1e-7:
+                t, score = _swap(t, path, k), new
+        if score > before - 1e-7:
+            break
+    return score, t
+
+
+def propose(w: np.ndarray, F: np.ndarray, depth: int, keep: int, many: int):
+    """Good trees of each size up to `depth`, by the sum of w over the classes where they hold:
+    ({size: [(score, tree)]}, how many were scored). `F` holds each comparison's truth value in
+    each class, as 0 and 1. The best pairs come from scoring every pair. Larger trees join good
+    smaller ones, and the best of them are polished."""
+    size = np.abs(w)
+    order = np.argsort(-size)
+    much = np.cumsum(size[order])
+    use = np.sort(order[:int(np.searchsorted(much, (1 - 1e-6) * much[-1])) + 1])
+    w, F = (w[use] / much[-1]).astype(np.float32), np.ascontiguousarray(F[:, use])
+    ones = np.ones(len(use), dtype=np.float32)
+    single, scored = F @ w, len(F)
+    order = np.argsort(single, kind="stable")
+    out = {1: [(float(single[i]), int(i)) for i in order[:many]]}
+    level = {1: ([int(i) for i in range(len(F))], F)}
+    for n in range(2, depth + 1):
+        best = []
+        for k in range(1, n // 2 + 1):                   # join sizes n - k and k
+            (ta, A), (tb, B) = level[n - k], level[k]
+            sb = B @ w
+            for lo in range(0, len(A), 256):
+                X = A[lo:lo + 256] * w
+                both = X @ B.T
+                either = X.sum(axis=1)[:, None] + sb[None, :] - both
+                scored += 2 * both.size
+                for op, S in (("&&", both), ("||", either)):
+                    m = min(4 * keep, S.size - 1)
+                    flat = np.argpartition(S.ravel(), m)[:m]
+                    best += zip(S.ravel()[flat].tolist(), [op] * m,
+                                [ta[lo + z] for z in (flat // len(B)).tolist()],
+                                [tb[z] for z in (flat % len(B)).tolist()])
+                best = sorted(best, key=lambda b: b[0])[:4 * keep]
+        new, seen = [], set()
+        for s, op, a, b in best:
+            y = _truth((op, a, b), F)
+            mark = y.astype(bool).tobytes()
+            if mark not in seen:                         # the same choices in every state
+                seen.add(mark)
+                new.append((s, (op, a, b), y))
+                if len(new) == keep:
+                    break
+        done = {}
+        for s, t, _ in new[:3 * many]:
+            s, t = polish(t, w, F, ones)
+            scored += n * len(F)
+            done.setdefault(_truth(t, F).astype(bool).tobytes(), (s, t))
+        out[n] = sorted(done.values(), key=lambda z: z[0])[:many]
+        level[n] = [t for _, t, _ in new], np.stack([y for *_, y in new])
+    return out, scored
+
+
+def search(spec, hardware: str | None = None, constants: dict | None = None, rounds: int = 12,
+           each: int = 6, keep: int = 400, tol: float = 1e-4, seconds: float = 600.0,
+           patience: int = 3, depth: int | None = None, threads: int = 3,
+           log=lambda text: None) -> Result:
+    """Find a condition for the sketch with the given constants (such as a queue size)."""
+    began = time.time()
+    text = set_constants(spec.program.read_text(), constants or {})
+    gap, = [g for g in spec.gaps if "forms" in spec.gaps[g]]
+    limit = (spec.hardware.get(hardware) or {}).get("comparisons", 99)
+    depth = min(depth or spec.gaps[gap].get("depth", 1), limit)
+    atoms = comparisons(spec, gap, hardware)
+    # Group the atoms by the code of the other gaps they come with.
+    groups: dict[tuple, list[Cond]] = {}
+    plain = [a for a in atoms
+             if not any(spec.symbols[s].get("written_by") for s in a.reads)]
+    for a in atoms:
+        for c in completions(spec, gap, a, hardware):
+            groups.setdefault(tuple((g, t) for g, t in c["code"].items() if g != gap),
+                              []).append(a)
+    per = _objective(spec).per
+    work = []
+    for code, own in groups.items():
+        own = list(dict.fromkeys([*own, *plain]))
+        symbols = sorted(set().union(*(a.reads for a in own)))
+        sk = skeleton(spec, text, dict(code), gap, symbols, tol)
+        consts = {k: v for k, v in sk.grid.reader.consts.items()}
+        F = np.stack([_holds(sk, spec, a, consts) for a in own]).astype(np.float32)
+        _, first = np.unique(F.astype(bool), axis=0, return_index=True)
+        own, F = [own[i] for i in sorted(first)], F[sorted(first)]
+        work.append({"sk": sk, "atoms": own, "F": F, "mix": [sk.start], "consts": consts})
+        log(f"  other gaps {dict(code)}: {len(own)} comparisons, {F.shape[1]} classes, "
+            f"no program below {sk.bound / per:.4g}  [{time.time() - began:.0f} s]")
+    bound = min(x["sk"].bound for x in work) / per
+    rows, seen, scored, trace, stale = [], set(), 0, [], 0
+    pool = ThreadPoolExecutor(threads)
+    for r in range(rounds):
+        before = rows[0]["proved"] if rows else np.inf
+        for x in work:
+            sk, m = x["sk"], len(next(iter(x["sk"].table.values())))
+            # Weights: all frequencies so far, and those of this skeleton's best program, with
+            # the regret of the best choices and with that program's own values.
+            weights = [np.mean(x["mix"], axis=0) * sk.regret]
+            if "best" in x:
+                weights += [x["best"]["D"] * sk.regret, x["best"]["D"] * x["best"]["A"]]
+            batch = []
+            for w in weights:
+                got, n = propose(np.bincount(sk.of, w, m), x["F"], depth, keep, 4 * each)
+                scored += n
+                for size, best in got.items():
+                    taken = 0
+                    for _, t in best:
+                        code = {gap: (c := _cond(t, x["atoms"])).code, **sk.code}
+                        key = tuple(sorted(code.items()))
+                        if key not in seen and taken < max(1, each // depth):
+                            seen.add(key)
+                            if place(spec, code, hardware) == 0:
+                                taken += 1
+                                batch.append((c, code))
+            top = min((z["proved"] for z in rows), default=np.inf) * per
+
+            def run(job):
+                """The program's proved cost, its frequencies, and its own regrets."""
+                c, code = job
+                g, pick = sk.grid, np.zeros(sk.V.size, dtype=bool)
+                pick[sk.free] = _holds(sk, spec, c, x["consts"])[sk.of]
+                moves = g.choose(pick.reshape(sk.V.shape))
+                _, hi, V = g.solve(moves, sk.V, tol=tol, above=3 * top)
+                D = A = None
+                if hi <= 3 * top:
+                    D = g.frequencies(moves, tol=1e-6).ravel()[sk.free]
+                    A = (g.after(V, g.to[1]) - g.after(V, g.to[0])).ravel()[sk.free]
+                return {"cond": c, "code": code, "proved": hi / per}, D, A
+            for row, D, A in pool.map(run, batch):
+                rows.append(row)
+                if D is not None:
+                    x["mix"].append(D)
+                    if "best" not in x or row["proved"] < x["best"]["proved"]:
+                        x["best"] = dict(row, D=D, A=A)
+            x["mix"] = x["mix"][:1] + x["mix"][1:][-20:]
+        rows.sort(key=lambda z: (z["proved"], z["cond"].size))
+        trace.append({"round": r + 1, "evaluated": len(rows), "scored": scored,
+                      "best": rows[0]["proved"], "seconds": round(time.time() - began, 1)})
+        log(f"  round {r + 1}: {len(rows)} evaluated, {scored:,} scored, best "
+            f"{rows[0]['proved']:.5g} = {rows[0]['proved'] / bound:.3f}x the bound  "
+            f"{rows[0]['cond'].code}  [{time.time() - began:.0f} s]")
+        stale = stale + 1 if rows[0]["proved"] > before * 0.999 else 0
+        if stale >= patience or time.time() - began > seconds:
+            break
+    return Result(rows, bound, scored, time.time() - began, trace)
+

@@ -1,0 +1,41 @@
+// The 2x2 crossbar with the condition that certsyn chose for a pipeline of four stages: change
+// the connection when the one in use has nothing to send. The traffic is heavier than in
+// xbar_pipe_sketch.buffy. Without the time lost to changes, the two connections are needed for
+// 0.6 and 0.28 of the time, and each extra packet of queue lowers the loss by about 16%, so small
+// losses need large queues. Used by large_queues.py.
+
+const B = 16;       // packets per input queue
+const D = 2;        // steps lost per change of connection
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..D - 1> wait = 0;
+    local int mineq;       // how many queues of the connection in use are non-empty
+    mineq = cfg == 0 ? (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0)
+                     : (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0);
+    if (wait > 0) {
+        wait = wait - 1;
+    } else if (mineq < 1) {
+        cfg = 1 - cfg;
+        wait = D - 1;
+    } else if (cfg == 0) {
+        move-p(v00, out0, 1);
+        move-p(v11, out1, 1);
+    } else {
+        move-p(v01, out1, 1);
+        move-p(v10, out0, 1);
+    }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.7, 2: 0.3};
+    traffic xbar.v11 ~ bernoulli(0.5);
+    traffic xbar.v01 ~ bernoulli(0.28);
+    traffic xbar.v10 ~ {0: 0.9, 2: 0.1};
+}
+
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

@@ -105,7 +105,8 @@ def _symbols(spec, text: str, constants=()) -> list[str]:
     names = [s for s in SLOT.findall(text) if s not in constants]
     unknown = [s for s in names if s not in spec.symbols]
     # Constants of the program are upper case; every other identifier must be a symbol.
-    loose = [w for w in re.findall(r"[A-Za-z_]\w*", SLOT.sub(" ", text)) if not w.isupper()]
+    loose = [w for w in re.findall(r"[A-Za-z_]\w*", SLOT.sub(" ", text))
+             if not w.isupper() and w not in ("min", "max")]
     if unknown or loose:
         raise ValueError(f"{text!r} uses {unknown + loose}, which [symbols] does not declare")
     return names
