@@ -179,6 +179,7 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 | the same switches with a common clock | they take turns and need 5 (8 switches), 3 (16) and 2 (32) packets |
 | loss of the whole network, 8 switches | flow 0 loses at most 1 packet in 100,000 at the switches and the link together, with room for 3 packets at the link after it has sent. This is the least possible for independent programs whose chains have no period. With a common clock, 1 is proved to be enough |
 | two links in a row, 16 switches | the second link needs a buffer of 4 packets with the scheduler that paces its packets, and 19 with the one without a register. Simulations need 4 and 17 |
+| waiting times on that path | all but one packet in a million wait at most 60 steps at the switch and the links together with pacing, and 84 without the register. Simulations give 60 and 83. On average, packets wait 19 and 6 steps |
 | certificates checked by a program that Lean has verified | 22 proofs, for chains of up to 416,185 states |
 
 ## How it works
@@ -230,12 +231,13 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 9. **Many ports** (`src/certsyn/ports.py`). A certificate with one term per port and one for the
    shared totals. Dynamic programming over the ports checks it in every state without listing
    the states.
-10. **Networks** (`src/certsyn/compose.py`). The contract of a program is the distribution of the
+10. **Networks** (`src/certsyn/compose.py`, `delay.py`). The contract of a program is the distribution of the
    packets it sends in every window of time. The contracts of several independent switches give
    lower and upper bounds on the backlog of a link they share, and an upper bound on its losses,
    without a chain of the network.
    Switches may share a clock and take turns. A link's departures get a contract too, so the bounds
-   on the backlog also cover links in a row.
+   on the backlog also cover links in a row. `delay.py` bounds the time that packets wait at the
+   switch, at the links, and in total.
 11. **Exact checks** (`src/certsyn/exact.py`, [`lean/Certificate.lean`](../../lean/Certificate.lean)).
    Storm lists a chain with exact fractions, and a checker written in Lean tests the certificate
    in whole numbers. Lean verifies a proof that every bound the checker accepts holds.
@@ -282,6 +284,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/budget_study.py       # split a loss budget between them
 .venv/bin/python experiments/certsyn/loss_check.py         # how far the proved losses are from the true ones
 .venv/bin/python experiments/certsyn/path_study.py         # links in a row (--simulate 60 for new simulations)
+.venv/bin/python experiments/certsyn/delay_study.py        # how long packets wait on these paths
 .venv/bin/python experiments/certsyn/large_queues.py       # template proofs on large queues
 .venv/bin/python experiments/certsyn/ablation.py           # the guided search against a random one
 .venv/bin/python experiments/certsyn/exact_study.py        # the checker verified in Lean (needs Lean 4)
@@ -296,6 +299,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python tests/test_ports.py                       # many ports
 .venv/bin/python tests/test_compose.py                     # switches that share a link
 .venv/bin/python tests/test_path.py                        # links in a row
+.venv/bin/python tests/test_delay.py                       # waiting times
 .venv/bin/python tests/test_exact.py                       # the checker verified in Lean (needs Lean 4)
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
@@ -347,6 +351,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   empty queues (`factored.py`), shared buffers with many ports (`ports.py`), and a link shared by
   independent switches, or several in a row (`compose.py`). Parametric capacities are not built, and
   neither are networks with feedback. For several links in a row there are no lower bounds.
+- Waiting times are proved for finished programs. The search does not use them as a goal yet.
 - The Lean checker covers certificates over listed states. The three special forms are checked in
   floating point.
 - The proofs for many ports get looser with every port: 1.01 times the simulated loss with three ports, and 1.31
@@ -368,4 +373,5 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   to interior point, yet one LP ran in simplex for over an hour, and a failed LP gives a valid
   but useless bound (flow 1's loss read 8e-3, and 1.06e-5 at a neighbouring decay rate). This
   only rejects a trial policy; there is no process-level timeout yet.
-- Certificates bound stationary (long-run) quantities of one module, not delays per packet.
+- All bounds are averages over the long run. Certificates from `certify.py` cover one module and not the
+  waiting times of packets, which `delay.py` bounds for flow 0 of the edge schedulers.

@@ -5,8 +5,9 @@ lists its states, which limits the crossbar to queues of four packets. This note
 evaluator, a search that scores millions of conditions at once, programs that choose what to
 remember, and proofs for switches whose states cannot be listed. The studies cover a crossbar with
 up to 16 packets per queue, the admission rule of a shared buffer, traffic that changes over time,
-switches with up to 10 ports, up to 32 switches that share a link, and links in a row. Section 13
-describes a checker for the certificates that is itself verified in Lean.
+switches with up to 10 ports, up to 32 switches that share a link, links in a row, and
+the time that packets wait. Section 14 describes a checker for the certificates that is itself
+verified in Lean.
 
 | study | script | results |
 |---|---|---|
@@ -20,6 +21,7 @@ describes a checker for the certificates that is itself verified in Lean.
 | two classes of ports | `classes_study.py` | `classes.json` |
 | switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py`, `loss_check.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json`, `budget_margin.json`, `loss_check.json` |
 | links in a row | `path_study.py` | `paths.json`, `paths_simulated.json` |
+| how long packets wait | `delay_study.py` | `delays.json` |
 | template proofs on large queues | `large_queues.py` | `large_queues.json` |
 | proofs checked by a verified checker | `exact_study.py` | `exact.json` |
 | the search without its scores | `ablation.py` | `ablation.json` |
@@ -667,7 +669,8 @@ contracts, for the probability of safety properties.
 Traffic that has shared one link often goes on to another. The packets that leave the first link
 come from switches that are no longer independent, because they waited in the same queue. Section 10
 needs independent inputs, so the second link needs a contract for what the first one sends.
-`Upstream` in [`compose.py`](../../src/certsyn/compose.py) derives it from the contracts of the switches.
+`Upstream` in [`compose.py`](../../src/certsyn/compose.py) derives it from the contracts of the
+switches.
 
 **The contract of a link.** Let q be what the link holds when a window of n steps opens, and A what
 arrives during the window. A link with rate r sends at most
@@ -675,28 +678,30 @@ arrives during the window. A link with rate r sends at most
 X = min(n · r, q + A)
 
 packets in the window. Both q and A depend on the switches, and q also depends on A through the
-states of the switches. Now q is the largest S_M, where S_M is what arrived in the M steps before the
-window minus M · r. Take the smallest M that attains it. Then
+states of the switches. Now q is the largest S_M, where S_M is what arrived in the M steps before
+the window minus M · r. Take the smallest M that attains it. Then
 
 - q + A is what arrives in one window of M + n steps, minus M · r. This is a statement about independent
   switches, and their contracts give its distribution.
 - M is the start of a burst: S_M is larger than every S_m with m < M, and no S_m with m > M is larger.
   The proof keeps these conditions for the two steps on either side of M.
 
-Adding up the chances over M gives a bound on the distribution of X. Without the conditions, a long burst
-would count once for every step at which it could have started.
+Adding up the chances over M gives a bound on the distribution of X. Without the conditions, a long
+burst would count once for every step at which it could have started.
 
-The next link uses this contract in place of a switch. For its own proof it has to know how much of X
-belongs to the oldest step of the window. That is at most the larger of min(r, q + a) and X − (n − 1) · r,
-where a is what arrives in that step.
+The next link uses this contract in place of a switch. For its own proof it has to know how much of
+X belongs to the oldest step of the window. That is at most the larger of min(r, q + a) and X − (n −
+1) · r, where a is what arrives in that step.
 
 For windows beyond the horizon, one exponential bound covers the queues of both links together. The
-contract also holds if the first link has little space and loses packets, because it then sends less.
+contract also holds if the first link has little space and loses packets, because it then sends
+less.
 
-**Results.** All switches run the same scheduler. The first link of the first network gets the traffic of
-eight switches and sends five packets per step. Its packets then share a link of ten packets per step with
-eight more switches. All links are at 80% load. The table compares the bound for the last link with
-2 × 10⁸ to 10⁹ steps of a simulator written by hand ([`path_study.py`](../../experiments/certsyn/path_study.py)):
+**Results.** All switches run the same scheduler. The first link of the first network gets the
+traffic of eight switches and sends five packets per step. Its packets then share a link of ten
+packets per step with eight more switches. All links are at 80% load. The table compares the bound
+for the last link with 2 × 10⁸ to 10⁹ steps of a simulator written by hand
+([`path_study.py`](../../experiments/certsyn/path_study.py)):
 
 | network | scheduler | buffer for 10⁻⁶, proved | simulated | largest ratio of the chances, down to 10⁻⁶ |
 |---|---|---|---|---|
@@ -709,18 +714,78 @@ eight more switches. All links are at 80% load. The table compares the bound for
 | three links in a row, of 5, 10 and 15 | without a register | 15 | 13 | 9.2 |
 | | with a register | 4 | 4 | 1.05 |
 
-A proof takes 4 to 10 seconds. The register spaces the packets of a switch out, so its bursts are short,
-and the bounds are almost exact. Without a register the bounds are looser for rare events. Most of that comes
-from the conditions on M, which only look two steps to either side. With several first links, or a third
-link, the contracts multiply this slack. The contract of a link that is fed by another link only uses the
-condition on one side.
+A proof takes 4 to 10 seconds. The register spaces the packets of a switch out, so its bursts are
+short, and the bounds are almost exact. Without a register the bounds are looser for rare events.
+Most of that comes from the conditions on M, which only look two steps to either side. With several
+first links, or a third link, the contracts multiply this slack. The contract of a link that is fed
+by another link only uses the condition on one side.
 
 **Limits.** The bounds are upper bounds only, so they do not say how much smaller a buffer could be.
-Programs with a clock are not supported on a path, and neither is the sharper bound on lost packets. The
-switches have to be independent, and every link has to be fed by switches or by links before it. The
-argument and its rounding allowances have not been reviewed independently.
+Programs with a clock are not supported on a path, and neither is the sharper bound on lost packets.
+The switches have to be independent, and every link has to be fed by switches or by links before it.
+The argument and its rounding allowances have not been reviewed independently.
 
-## 12. Templates on large queues
+## 12. How long packets wait
+
+[`delay.py`](../../src/certsyn/delay.py) bounds the chance that a packet of flow 0 waits more than w
+steps: at its switch, at the links after it, and in total. The chances are over all accepted packets
+in the long run. A packet that is sent on in the step in which it came waits 0 steps. The fixed step
+that a connection takes in Buffy is not counted. Queues and links are first in, first out.
+
+**At the switch.** The proof follows one packet through the chain of the scheduler. A packet that is
+the p-th in its queue leaves in the step in which the scheduler sends the p-th packet of that queue.
+The result is exact, up to the small excess in the bounds on the stationary distribution.
+
+**At a link.** If the link holds q packets after a step, those that came in that step leave within q
+/ r steps, rounded up. Of the packets that come in one step, at most q − w · r wait more than w
+steps. So the bounds on the queue give a bound on the average packet's wait.
+
+**In total.** The waits at two places depend on each other. A packet that waits long at its switch
+often leaves in a burst, and then waits at the link as well. If X and Y are the two waits, X + Y > w
+means that X > w, or that X = w + 1 − j and Y ≥ j for some j from 1 to w + 1. The proof bounds each
+of these chances by the smallest of
+
+- P(X = w + 1 − j),
+- P(Y ≥ j), and
+- P(X = w + 1 − j) times a bound on Y ≥ j that holds whatever happens at the first place.
+
+The third one needs a bound that does not depend on the packet's own scheduler. The queue bounds of
+sections 10 and 11 only grow if a program sends more. So the proof lets the packet's own scheduler
+send in every step. What remains depends on the other switches only. Between two links, the first
+link is taken to send at its full rate.
+
+**Results.** These are the networks of section 11 and the same simulations, with 10⁹ to 4 × 10⁹
+packets ([`delay_study.py`](../../experiments/certsyn/delay_study.py)). "Wait of all but 10⁻⁶" is
+the smallest w for which at most one packet in a million waits longer, in steps:
+
+| network | scheduler | wait of all but 10⁻⁴, proved (simulated) | of all but 10⁻⁶ | largest ratio of the chances, down to 10⁻⁶ |
+|---|---|---|---|---|
+| two links in a row | without a register | 64 (62) | 84 (83) | 1.5 |
+| | with a register | 54 (53) | 60 (60) | 1.9 |
+| the same with 32 switches | without a register | 62 (61) | 83 (83) | 1.1 |
+| | with a register | 53 (53) | 60 (59) | 1.3 |
+| two links that feed one | without a register | 63 (62) | 84 (82) | 1.7 |
+| | with a register | 53 (53) | 60 (60) | 1.7 |
+| three links in a row | without a register | 64 (62) | 85 (82) | 2.0 |
+| | with a register | 54 (53) | 61 (60) | 2.2 |
+
+A proof takes between 20 seconds and a minute. Almost all of the waiting happens at the switch,
+where the proof is exact. That is why the totals are so close.
+
+The register changes the shape of the waiting time. The average packet waits longer, 19 steps in
+place of 6, because the program holds flow 0 back until enough packets are there. The longest waits
+get shorter. The other program lets flow 1 go first while it has two packets or more, until 38 of
+the 40 places for flow 0 are taken.
+
+**Limits.** The wait at the links alone is bounded less well. For the chance to wait more than one
+or two steps there, the bound is up to 10 times the simulated value for two links and 16 switches,
+51 times for three links, and 85 times for two links and 32 switches. The proof does not see that a
+packet rarely waits at both links. The third kind of bound also needs many switches per link. With
+two or three of them, a scheduler that sends all the time fills the link by itself, and the total
+becomes looser. The waits are not a goal of the search yet: certsyn proves them for finished
+programs. This argument has not been reviewed independently.
+
+## 13. Templates on large queues
 
 [`factored.py`](../../src/certsyn/factored.py) proves one kind of program with a template whose size
 does not grow with the queues. The program may look at its queues only through "is it empty?", as
@@ -741,7 +806,7 @@ At 32 and 48 packets the linear programs do not find a useful proof within 13 ro
 iteration of section 1 handles 24 packets per queue in 21 s and 32 in 159 s, so it is the better tool
 for four queues. Its table grows with the fourth power of the queue size.
 
-## 13. A checker verified in Lean
+## 14. A checker verified in Lean
 
 The other modules check certificates in floating point, with a bound on the rounding error. That
 leaves the checking code itself to trust. [`Certificate.lean`](../../lean/Certificate.lean) is a
@@ -790,7 +855,7 @@ The bounds agree with those of sections 3 and 6. Storm needs up to 55 s to list 
 check takes at most 1.0 s. The proofs about the edge switch of section 10 cover the
 losses at the switch. The bound for the shared link is not checked in Lean.
 
-## 14. Checks
+## 15. Checks
 
 - **Buffy's chain.** Every finished crossbar and three-port admission program is compiled, and the
   verifier of `certify.py` checks its proof on the listed chain. The same holds for the certificates
@@ -817,8 +882,13 @@ losses at the switch. The bound for the shared link is not checked in Lean.
 - **Links in a row.** [`tests/test_path.py`](../../tests/test_path.py) compares the bounds with exact
   chains of small networks: random programs and rates, two first links, and three links in a row. None is
   below the true chance. For chances of at least 10⁻⁶, the largest ratio is 11.6.
+- **Waiting times.** [`tests/test_delay.py`](../../tests/test_delay.py) follows a packet through the
+  exact chain of small random networks, and no bound is below the true chance. For the scheduler
+  without a register, it also computes the wait at the switch from a step written by hand. The
+  proved chances are above that by at most 10⁻⁸. The simulations scatter around them, within three
+  standard errors.
 - **Rejected files.** [`tests/test_exact.py`](../../tests/test_exact.py) changes a bound, a probability
-  or a next state in a certificate file, and the checker of section 13 rejects each one.
+  or a next state in a certificate file, and the checker of section 14 rejects each one.
 - **Identities.** [`tests/test_guide.py`](../../tests/test_guide.py) checks the regret identity, the
   scores of every pair against direct evaluation, and that the search finds the best program of the
   beam search. [`tests/test_shared.py`](../../tests/test_shared.py) checks that no rule in a large
@@ -829,7 +899,7 @@ losses at the switch. The bound for the shared link is not checked in Lean.
 - **Changing traffic.** The tests evaluate many models inside the range and find none above the
   proved loss.
 
-## 15. Limits
+## 16. Limits
 
 - The grid stores a value for every combination of lengths. Four queues of 16 packets are
   comfortable, and four of 32 take minutes for a fixed rule.
@@ -843,7 +913,7 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   They are not read from the Buffy file, as the crossbar is.
 - Scores rank conditions with estimated visits, so a search can miss the best condition. The lower
   bound says how much there is left to find.
-- The checker of section 13 needs a list of the states. The proofs for many ports, for shared links
+- The checker of section 14 needs a list of the states. The proofs for many ports, for shared links
   and for hardware with one bit per queue are checked in floating point, with bounds on the
   rounding errors.
 - The bounds for a shared link are averages over the long run. A program that almost never leaves a
