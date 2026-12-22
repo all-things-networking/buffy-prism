@@ -24,6 +24,10 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     local int own1;
     local int oth0;        // the queues of the other connection, by input
     local int oth1;
+    local int own0q;       // 1 if that queue is non-empty (request bits)
+    local int own1q;
+    local int oth0q;
+    local int oth1q;
     coin ~ bernoulli(ANY);
     mine = cfg == 0 ? backlog-p(v00) + backlog-p(v11) : backlog-p(v01) + backlog-p(v10);
     other = cfg == 0 ? backlog-p(v01) + backlog-p(v10) : backlog-p(v00) + backlog-p(v11);
@@ -35,6 +39,10 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     own1 = cfg == 0 ? backlog-p(v11) : backlog-p(v10);
     oth0 = cfg == 0 ? backlog-p(v01) : backlog-p(v00);
     oth1 = cfg == 0 ? backlog-p(v10) : backlog-p(v11);
+    own0q = own0 > 0 ? 1 : 0;
+    own1q = own1 > 0 ? 1 : 0;
+    oth0q = oth0 > 0 ? 1 : 0;
+    oth1q = oth1 > 0 ? 1 : 0;
     if (wait > 0) {
         wait = wait - 1;
     } else if (??SWITCH) {

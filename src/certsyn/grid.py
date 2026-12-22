@@ -13,6 +13,11 @@ T V (x) = c(x) + E[min over the choices of V(next)],
 
 and for one program, with its own choice in place of the minimum, max (T V - V) is an upper
 bound. Both hold for every V, so the iteration that finds V needs no trust.
+
+The upper bound can also cover a range of traffic (`around`). Every arrival probability may then
+be anywhere within a fraction of its value, and may change from step to step. The expectation
+over the arrivals becomes the largest one in the range. It is linear in every probability, so the
+two ends of the range suffice, one queue at a time.
 """
 
 from __future__ import annotations
@@ -64,20 +69,26 @@ class Grid:
         parts = [re.fullmatch(r"drops-p\(\w+\.(\w+)\)", t.strip()) for t in m.group(1).split("+")]
         if not all(parts):
             raise Unsupported(f"reward {m.group(1)}")
-        lossy = {p.group(1) for p in parts}
-        self.rate = sum(a * p for q in lossy for a, p in arrivals[q].items())
+        self.laws = [arrivals[q] for q in self.queues]
+        self.lossy = [q in {p.group(1) for p in parts} for q in self.queues]
+        self.rate = sum(a * p for law, y in zip(self.laws, self.lossy) if y
+                        for a, p in law.items())
         self.arrive, cost = [], np.zeros(self.shape)
-        for j, q in enumerate(self.queues):
-            x, A = np.arange(self.shape[j]), np.zeros((self.shape[j],) * 2)
-            lost = np.zeros(self.shape[j])
-            for a, p in arrivals[q].items():
-                A[x, np.minimum(x + a, self.cap[j])] += p
-                lost += p * np.maximum(x + a - self.cap[j], 0)
+        for j, law in enumerate(self.laws):
+            A, lost = self._queue(j, law)
             self.arrive.append(A)
-            if q in lossy:
-                cost = cost + self._along(j, lost)
+            cost = cost + self._along(j, lost)
         self.cost = cost.ravel()
         self._read(choice)
+
+    def _queue(self, j: int, law: dict[int, float]) -> tuple[np.ndarray, np.ndarray]:
+        """One step's arrivals at queue j: the matrix, and the packets lost (if they count)."""
+        x, A = np.arange(self.shape[j]), np.zeros((self.shape[j],) * 2)
+        lost = np.zeros(self.shape[j])
+        for a, p in law.items():
+            A[x, np.minimum(x + a, self.cap[j])] += p
+            lost += p * np.maximum(x + a - self.cap[j], 0)
+        return A, lost * self.lossy[j]
 
     def _along(self, j: int, v: np.ndarray) -> np.ndarray:
         return np.reshape(v, [-1 if i == j else 1 for i in range(len(self.shape))])
@@ -172,6 +183,15 @@ class Grid:
                 out.append(np.broadcast_to(v, self.shape).astype(int).ravel())
         return np.stack(out)
 
+    def at_states(self, V: np.ndarray, k) -> np.ndarray:
+        """V as a vector over the states of the chain that Buffy builds (a model.Kernel)."""
+        name = self.reader.name
+        X = np.stack([k.var(f"{name}_{q}") for q in self.queues]).astype(int)
+        M = np.stack([k.var(f"{name}_{r}") for r in self.reader.registers], axis=1).astype(int)
+        place = {m: i for i, m in enumerate(self.modes)}
+        row = np.array([place[m] for m in map(tuple, M.tolist())])
+        return V[row, np.ravel_multi_index(X, self.shape)]
+
     # --- one step -----------------------------------------------------------------------------
 
     def choose(self, pick: np.ndarray | None = None) -> list[tuple[float, np.ndarray]]:
@@ -199,26 +219,70 @@ class Grid:
             left *= self.shape[j]
         return W.reshape(m, self.size)
 
+    def worst_arrivals(self, around: float, share: float = 0.0):
+        """W -> the largest expected loss in a step plus W after it, when every probability of
+        an arrival may be anywhere within a fraction `around` of its value. The choice may
+        depend on the state. With `share`, every packet that arrives counts for minus that."""
+        ends = []
+        for j, law in enumerate(self.laws):
+            pair = []
+            for f in (1 - around, 1 + around):
+                new = {a: p * f for a, p in law.items() if a}
+                new[0] = 1 - sum(new.values())
+                if new[0] < 0:
+                    raise ValueError(f"the probabilities of {self.queues[j]} exceed 1")
+                A, lost = self._queue(j, new)
+                came = sum(a * p for a, p in new.items()) * self.lossy[j]
+                pair.append((A, (lost - share * came)[None, :, None]))
+            ends.append(pair)
+
+        def step(W):
+            m, left, right = len(W), len(W), self.size
+            for pair, n in zip(ends, self.shape):
+                right //= n
+                Z = W.reshape(left, n, right)
+                W = np.maximum(*(np.matmul(A, Z) + c for A, c in pair))
+                left *= n
+            return W.reshape(m, self.size)
+        return step
+
     # --- values -------------------------------------------------------------------------------
 
+    def fraction(self, moves, around: float = 0.0, V=None, tol: float = 1e-5) -> float:
+        """A proved upper bound on the fraction of packets lost by one program, for all traffic
+        in the range. If losses minus `share` times arrivals average at most g per step, then
+        so do losses minus (share + g / the lowest rate) times arrivals, with 0 in place of g."""
+        share = self.solve(moves, V, tol)[1] / self.rate
+        low, high = self.rate * (1 - around), self.rate * (1 + around)
+        for _ in range(20):
+            _, g, V = self.solve(moves, V, tol, around=around, share=share, scale=share * low)
+            share += g / (low if g > 0 else high)
+            if abs(g) <= 3 * tol * share * low:
+                break
+        return share
+
     def solve(self, moves=None, V=None, tol: float = 1e-6, most: int = 200_000,
-              above: float = np.inf):
+              above: float = np.inf, around: float = 0.0, share: float = 0.0,
+              scale: float = 0.0):
         """(lower, upper, V) for one program, or with `moves` None for the best choice in every
         state. The bounds are proved: they hold for this V whatever its accuracy, and include
         the rounding error of the last step. Costs are per step. Stops early once the lower
-        bound is over `above`."""
+        bound is over `above`. With `around` or `share`, the arrivals are those of
+        `worst_arrivals`, and only the upper bound for one program is meaningful. The bounds
+        are `tol` times the upper bound apart, or times `scale` if that is larger."""
         V = np.zeros((len(self.modes), self.size)) if V is None else V
         outcomes, keep, last = len(self.to[0]), 0.0, np.inf
+        worst = self.worst_arrivals(around, share) if around or share else None
         for t in range(1, most + 1):
             if moves is None:
                 W = np.minimum(self.after(V, self.to[0]), self.after(V, self.to[1]))
             else:
                 W = self.after(V, moves)
-            new = self.arrivals(W) + self.cost
+            new = worst(W) if worst else self.arrivals(W) + self.cost
             if t % 4 == 0 or t == most:
                 d = new - V
                 lo, hi = float(d.min()), float(d.max())
-                if hi - lo <= tol * abs(hi) or lo > above or t == most:
+                if hi - lo <= tol * max(abs(hi), scale) or lo > above or t == most:
                     break
             if t % 64 == 0:
                 # A program that runs in cycles, such as a timer, never settles under plain

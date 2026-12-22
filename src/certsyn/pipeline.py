@@ -223,6 +223,7 @@ class Reader:
     """Executes a method's body symbolically, once."""
 
     def __init__(self, text: str, name: str, holes=()):
+        self.name = name
         self.holes = set(holes)        # constants without a value yet, used as probabilities
         start, end, self.queues = method(text, name)
         body = re.sub(r"//[^\n]*", "", text[start:end])

@@ -58,10 +58,14 @@ class Result:
 
     def by_size(self) -> dict[int, dict]:
         """The best program for each number of comparisons."""
-        out: dict[int, dict] = {}
-        for r in self.rows:
-            out.setdefault(r["cond"].comparisons, r)
-        return dict(sorted(out.items()))
+        return _by_size(self.rows)
+
+
+def _by_size(rows) -> dict[int, dict]:
+    out: dict[int, dict] = {}
+    for r in sorted(rows, key=lambda r: (r["proved"], r["cond"].size)):
+        out.setdefault(r["cond"].comparisons, r)
+    return dict(sorted(out.items()))
 
 
 def _objective(spec):
@@ -99,6 +103,8 @@ def _holds(sk: Skeleton, spec, cond: Cond, consts: dict) -> np.ndarray:
 # A condition is a tree: the index of a comparison, or (op, left, right).
 
 def _truth(t, F: np.ndarray) -> np.ndarray:
+    if isinstance(t, np.ndarray):
+        return t
     if not isinstance(t, tuple):
         return F[t]
     a, b = _truth(t[1], F), _truth(t[2], F)
@@ -129,9 +135,7 @@ def polish(t, w: np.ndarray, F: np.ndarray, ones: np.ndarray, sweeps: int = 6):
     for _ in range(sweeps):
         before = score
         for path in _leaves(t):
-            G = np.vstack([F, 0 * ones, ones])
-            lo = _truth(_swap(t, path, len(F)), G)
-            hi = _truth(_swap(t, path, len(F) + 1), G)
+            lo, hi = _truth(_swap(t, path, 0 * ones), F), _truth(_swap(t, path, ones), F)
             gain = F @ (w * (hi - lo))
             k = int(gain.argmin())
             new = float(lo @ w + gain[k])
@@ -184,7 +188,7 @@ def propose(w: np.ndarray, F: np.ndarray, depth: int, keep: int, many: int):
                 if len(new) == keep:
                     break
         done = {}
-        for s, t, _ in new[:3 * many]:
+        for s, t, _ in new[:2 * many]:
             s, t = polish(t, w, F, ones)
             scored += n * len(F)
             done.setdefault(_truth(t, F).astype(bool).tobytes(), (s, t))
@@ -195,7 +199,7 @@ def propose(w: np.ndarray, F: np.ndarray, depth: int, keep: int, many: int):
 
 def search(spec, hardware: str | None = None, constants: dict | None = None, rounds: int = 12,
            each: int = 6, keep: int = 400, tol: float = 1e-4, seconds: float = 600.0,
-           patience: int = 3, depth: int | None = None, threads: int = 3,
+           patience: int = 2, depth: int | None = None, threads: int = 3,
            log=lambda text: None) -> Result:
     """Find a condition for the sketch with the given constants (such as a queue size)."""
     began = time.time()
@@ -222,28 +226,29 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
         F = np.stack([_holds(sk, spec, a, consts) for a in own]).astype(np.float32)
         _, first = np.unique(F.astype(bool), axis=0, return_index=True)
         own, F = [own[i] for i in sorted(first)], F[sorted(first)]
-        work.append({"sk": sk, "atoms": own, "F": F, "mix": [sk.start], "consts": consts})
+        work.append({"sk": sk, "atoms": own, "F": F, "mix": [sk.start], "best": {},
+                     "consts": consts})
         log(f"  other gaps {dict(code)}: {len(own)} comparisons, {F.shape[1]} classes, "
             f"no program below {sk.bound / per:.4g}  [{time.time() - began:.0f} s]")
     bound = min(x["sk"].bound for x in work) / per
     rows, seen, scored, trace, stale = [], set(), 0, [], 0
     pool = ThreadPoolExecutor(threads)
     for r in range(rounds):
-        before = rows[0]["proved"] if rows else np.inf
+        before = {n: z["proved"] for n, z in _by_size(rows).items()}
         for x in work:
             sk, m = x["sk"], len(next(iter(x["sk"].table.values())))
-            # Weights: all frequencies so far, and those of this skeleton's best program, with
+            # Weights: all frequencies so far, and those of the best program of each size, with
             # the regret of the best choices and with that program's own values.
-            weights = [np.mean(x["mix"], axis=0) * sk.regret]
-            if "best" in x:
-                weights += [x["best"]["D"] * sk.regret, x["best"]["D"] * x["best"]["A"]]
+            weights = [(np.mean(x["mix"], axis=0) * sk.regret, range(1, depth + 1))]
+            for size, b in x["best"].items():
+                weights += [(b["D"] * sk.regret, [size]), (b["D"] * b["A"], [size])]
             batch = []
-            for w in weights:
-                got, n = propose(np.bincount(sk.of, w, m), x["F"], depth, keep, 4 * each)
+            for w, sizes in weights:
+                got, n = propose(np.bincount(sk.of, w, m), x["F"], max(sizes), keep, 4 * each)
                 scored += n
-                for size, best in got.items():
+                for size in sizes:
                     taken = 0
-                    for _, t in best:
+                    for _, t in got[size]:
                         code = {gap: (c := _cond(t, x["atoms"])).code, **sk.code}
                         key = tuple(sorted(code.items()))
                         if key not in seen and taken < max(1, each // depth):
@@ -269,8 +274,9 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                 rows.append(row)
                 if D is not None:
                     x["mix"].append(D)
-                    if "best" not in x or row["proved"] < x["best"]["proved"]:
-                        x["best"] = dict(row, D=D, A=A)
+                    size = row["cond"].comparisons
+                    if size not in x["best"] or row["proved"] < x["best"][size]["proved"]:
+                        x["best"][size] = dict(row, D=D, A=A)
             x["mix"] = x["mix"][:1] + x["mix"][1:][-20:]
         rows.sort(key=lambda z: (z["proved"], z["cond"].size))
         trace.append({"round": r + 1, "evaluated": len(rows), "scored": scored,
@@ -278,7 +284,9 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
         log(f"  round {r + 1}: {len(rows)} evaluated, {scored:,} scored, best "
             f"{rows[0]['proved']:.5g} = {rows[0]['proved'] / bound:.3f}x the bound  "
             f"{rows[0]['cond'].code}  [{time.time() - began:.0f} s]")
-        stale = stale + 1 if rows[0]["proved"] > before * 0.999 else 0
+        better = any(z["proved"] < 0.999 * before.get(n, np.inf)
+                     for n, z in _by_size(rows).items())
+        stale = 0 if better else stale + 1
         if stale >= patience or time.time() - began > seconds:
             break
     return Result(rows, bound, scored, time.time() - began, trace)

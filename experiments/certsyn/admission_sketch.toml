@@ -1,0 +1,67 @@
+# certsyn specification for models/admission_sketch.buffy: write the admission rule of a switch
+# whose three ports share a buffer of M packets. Ports 1 and 2 may lose at most 2% of their
+# packets. Under that limit, lose as little as possible of the incast bursts at port 0.
+
+program = "models/admission_sketch.buffy"
+
+[symbols]
+own  = { code = "own",  reads = "own" }             # packets queued at that port
+s    = { code = "s",    reads = "total" }           # packets in the whole buffer
+q0   = { code = "q0",   reads = "all" }
+q1   = { code = "q1",   reads = "all" }
+q2   = { code = "q2",   reads = "all" }
+
+# Every port has its own condition, as switches keep their admission settings per port:
+# ??ADMIT becomes i == 0 ? .. : (i == 1 ? .. : ..). depth is the number of comparisons per port.
+[gap.ADMIT]
+forms = [
+    { text = "{s} < M" },                                       # whenever there is room
+    { text = "{own} < {k}",              k = [1, 48, 1] },
+    { text = "{s} < {k}",                k = [1, 48, 1] },
+    { text = "{own} + {s} < {k}",        k = [2, 96, 1] },      # Dynamic Thresholds, alpha = 1
+    { text = "{own} + 2 * {s} < {k}",    k = [2, 144, 1] },     # alpha = 2
+    { text = "{own} + 4 * {s} < {k}",    k = [2, 240, 1] },     # alpha = 4
+    { text = "{own} + 8 * {s} < {k}",    k = [2, 400, 1] },     # alpha = 8
+    { text = "2 * {own} + {s} < {k}",    k = [2, 144, 1] },     # alpha = 1/2
+    { text = "4 * {own} + {s} < {k}",    k = [2, 240, 1] },     # alpha = 1/4
+    { text = "{q0} < {k}",               k = [1, 48, 1] },
+    { text = "{q1} < {k}",               k = [1, 48, 1] },
+    { text = "{q2} < {k}",               k = [1, 48, 1] },
+    { text = "{q1} + {q2} < {k}",        k = [1, 96, 1] },
+    { text = "{q0} + {q2} < {k}",        k = [1, 96, 1] },
+    { text = "{q0} + {q1} < {k}",        k = [1, 96, 1] },
+]
+depth = 2
+
+# "switch" sees what Dynamic Thresholds sees. "queues" also sees the length of every queue.
+[hardware.switch]
+offers = ["own", "total"]
+
+[hardware.queues]
+offers = ["own", "total", "all"]
+
+[[cost]]
+name = "loss0"
+reward = "lost0"
+per = 0.41666666666666667      # port 0's arrival rate: losses per arriving packet
+
+[[cost]]
+name = "loss1"
+reward = "lost1"
+per = 0.63333333333333333
+
+[[cost]]
+name = "loss2"
+reward = "lost2"
+per = 0.8
+
+[[require]]
+cost = "loss1"
+max = 2e-2
+
+[[require]]
+cost = "loss2"
+max = 2e-2
+
+[objective]
+minimise = "loss0"
