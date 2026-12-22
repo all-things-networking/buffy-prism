@@ -18,7 +18,7 @@ a checker for the certificates that is itself verified in Lean.
 | traffic that changes | `range_study.py` | `ranges.json` |
 | many equal ports | `ports_study.py` | `ports.json` |
 | two classes of ports | `classes_study.py` | `classes.json` |
-| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json` |
+| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json` |
 | template proofs on large queues | `large_queues.py` | `large_queues.json` |
 | proofs checked by a verified checker | `exact_study.py` | `exact.json` |
 | the search without its scores | `ablation.py` | `ablation.json` |
@@ -558,9 +558,27 @@ finds the smallest K for which flow 0 is proved to lose at most one packet in 10
 | synthesised, with a register | 9.8 × 10⁻⁶ | 6 | 6 | 8 |
 | synthesised, with a clock | 7.1 × 10⁻⁶ | 2 | 1 | 0 |
 
-The bound at the link is loose in some cases and tight in others. In a simulation of eight switches with a register
-and K = 3, the link loses 2.8 × 10⁻⁷ of the packets, and the bound is 2.3 × 10⁻⁶. With 32 switches
-that take turns, a link that keeps nothing loses 3.0 × 10⁻⁷, and the bound is 3.2 × 10⁻⁷.
+The bound at the link is loose in some cases and tight in others. In a simulation of eight switches
+with a register and K = 3, the link loses 2.8 × 10⁻⁷ of the packets, and the bound is 2.3 × 10⁻⁶.
+With 32 switches that take turns, a link that keeps nothing loses 3.0 × 10⁻⁷, and the bound is 3.2 ×
+10⁻⁷.
+
+**Splitting the loss budget.** The programs above were chosen for the backlog of the link.
+[`budget_study.py`](../../experiments/certsyn/budget_study.py) searches for the thresholds that need
+the smallest K when only the total loss of flow 0 is limited, wherever it happens. Flow 1 may still
+lose at most one packet in 100,000 at its switch:
+
+| switches | flow 0 goes if it has at least, for `reg` = 0, 1, 2 or 3 | loss at the switch | loss in all | K | K for the program above | average wait of flow 0 (steps) |
+|---|---|---|---|---|---|---|
+| 8 | 1, 20, 32 or 36 packets | 2.7 × 10⁻⁶ | 5.4 × 10⁻⁶ | 3 | 6 | 21 |
+| 16 | 1, 15, 24 or 28 packets | 5.8 × 10⁻⁹ | 2.0 × 10⁻⁶ | 5 | 6 | 16 |
+| 32 | 1, 13, 20 or 21 packets | 7.2 × 10⁻¹¹ | 4.3 × 10⁻⁶ | 6 | 8 | 14 |
+
+The search moves loss between the two places. With eight switches, about half of the proved loss is at
+the switch. With 16 and 32 switches almost all of it is at the link, so the switches use lower
+thresholds, and packets of flow 0 wait less. A simulation without certsyn agrees with the three
+programs within its noise. These are the best programs that the search found. No lower bound on K is
+proved here.
 
 **Related work.** Bounds that treat each source separately and multiply exponential moments are the
 subject of stochastic network calculus. The last column of the first table is a bound of this kind,
