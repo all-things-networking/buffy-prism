@@ -55,6 +55,7 @@ def main():
         f"({b['states']} states, {b['seconds']} s)")
     done = {"spec": name, "objective": spec.minimise, "bound": b, "hardware": {}}
     known: dict = {}
+    bounds = {0: b["bound"]}
     for hw in a.hardware or spec.hardware:
         say(f"{hw}: {spec.hardware[hw]}")
         r = search(spec, hw, a.workers, log=say, bound=b["bound"], known=known)
@@ -70,13 +71,16 @@ def main():
         for n, x in spec.require.items():
             if f["proved"][n] > x:
                 raise SystemExit(f"{path.name}: {n} proved {f['proved'][n]} is above {x}")
-        g = f["proved"][spec.minimise]
+        g, late = f["proved"][spec.minimise], best.get("delay", 0)
+        if late not in bounds:         # over programs that act this late or later
+            bounds[late] = any_program(spec, late=late)["bound"]
         done["hardware"][hw] = {
             "code": best["code"], "H": best["H"],
             "cond": {"code": c.code, "state": c.state, "reads": sorted(c.reads), "size": c.size,
                      "parts": c.parts, "ops": c.ops},
             "programs": len(r.rows), "errors": errors, "seconds": round(r.seconds, 1),
             "trace": r.trace, "finished": f, "over_bound": g / b["bound"],
+            "delay": late, "bound_at_delay": bounds[late],
             "runners_up": [{"code": x["code"], "H": x["H"], "value": value(spec, x)}
                            for x in r.rows[:5]]}
         say(f"  {len(r.rows)} programs in {r.seconds:.0f} s, errors {errors}")
@@ -84,7 +88,9 @@ def main():
         if "pipeline" in f:
             say(f"  layout: {f['pipeline']}")
         say(f"  proved on the finished program: { {n: f'{x:.4g}' for n, x in f['proved'].items()} }"
-            f", {g / b['bound']:.3f}x the lower bound")
+            f", {g / b['bound']:.3f}x the lower bound"
+            + (f", {g / bounds[late]:.3f}x that for a delay of {late} ({bounds[late]:.4g})"
+               if late else ""))
         out.write_text(json.dumps(done, indent=1) + "\n")
 
 

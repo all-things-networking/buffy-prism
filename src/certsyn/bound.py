@@ -110,15 +110,19 @@ def check(d: Decision, cost: list[np.ndarray], F: np.ndarray) -> float:
     return low
 
 
-def any_program(spec, iters: int = 40) -> dict:
+def any_program(spec, iters: int = 40, late: int = 0) -> dict:
     """The proved lower bound on the objective over every program that meets the requirement
     named by `[bound] binding` (other requirements are dropped, which can only lower the
-    bound). `[bound] fill` turns the sketch's decision into a coin with probability `hole`."""
-    from .sketch import fill
+    bound). `[bound] fill` turns the sketch's decision into a coin with probability `hole`.
+    With `late` > 0, over every program whose decisions are carried out at least that many
+    steps after it sees the queues."""
+    from .sketch import delayed, fill
     binding = spec.bound.get("binding")
     with tempfile.TemporaryDirectory(prefix="certsyn-") as tmp:
         program = Path(tmp) / f"{spec.program.stem}.buffy"
-        program.write_text(fill(spec.program.read_text(), spec.bound["fill"]))
+        sketch = spec.program.read_text()
+        program.write_text(delayed(sketch, fill(sketch, spec.bound["fill"]), late,
+                                   [spec.bound["hole"]]))
         d = decision_process(program, spec.bound["hole"], spec)
     per = {c.name: c.per for c in spec.costs}
     o = d.c[spec.minimise]

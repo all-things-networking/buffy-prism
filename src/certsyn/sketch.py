@@ -11,8 +11,9 @@ what it sends. The specification describes what may go into the gaps:
   - `[gap.NAME]` with `options`: a fixed list of statements;
   - `[hardware.NAME]`: what one kind of hardware offers. `offers` lists the access classes a
     program may use, and `comparisons` how many comparisons a condition may have. `stages`,
-    `reads`, `per_stage`, `registers`, `depth` and `memory` describe a pipeline (pipeline.py):
-    a program that does not fit into it is dropped before it is compiled.
+    `reads`, `per_stage`, `registers`, `depth`, `memory` and `pace` describe a pipeline
+    (pipeline.py): a program that does not fit into it is dropped before it is compiled, and
+    one that needs more stages than `pace` is evaluated with its decisions delayed.
 
 A form or an option can also be a table of gaps and code. One choice then fills several gaps
 together, which is how the search picks between ways of structuring a program.
@@ -49,7 +50,7 @@ import scipy.sparse.linalg as spla
 
 from .certify import verify
 from .model import Kernel
-from .pipeline import Hardware, emit, layout, same_chain
+from .pipeline import Hardware, delay, emit, layout, same_chain
 from .policy import AffineKernel, _costs, _run_lps, affine_kernel, sqp_step
 
 GAP = re.compile(r"\?\?([A-Za-z_]\w*)")
@@ -221,13 +222,27 @@ def _method(sketch: str) -> str:
     return re.findall(r"(?m)^(\w+)\s*\([^)]*\)\s*\{", body[:first])[-1]
 
 
-def fits(spec, code: dict[str, str], hardware: str | None) -> bool:
-    """Whether the completed program fits into the hardware's pipeline."""
+def place(spec, code: dict[str, str], hardware: str | None) -> int | None:
+    """The delay in steps with which the completed program's decisions are carried out on the
+    hardware's pipeline, or None if the program does not fit."""
     hw = pipeline_of(spec, hardware)
     if hw is None:
-        return True
+        return 0
     sketch = spec.program.read_text()
-    return layout(fill(sketch, code), _method(sketch), hw)[0] is not None
+    la, _ = layout(fill(sketch, code), _method(sketch), hw, spec.policy.get("holes", ()))
+    return None if la is None else delay(la, hw)
+
+
+def delayed(sketch: str, text: str, late: int, holes=()) -> str:
+    """The completed program with its decisions carried out `late` steps after they are made.
+    This does not depend on how the program is laid out, so any layout serves."""
+    if not late:
+        return text
+    name = _method(sketch)
+    la, why = layout(text, name, Hardware(registers=99, depth=99), holes)
+    if la is None:
+        raise ValueError("; ".join(why))
+    return emit(text, name, la, late)
 
 
 # --- one completed program --------------------------------------------------------------------
@@ -320,7 +335,9 @@ def _complete(spec, cand: dict, folder: Path):
     s = copy.copy(spec)
     folder.mkdir(parents=True, exist_ok=True)
     s.program = folder / f"{spec.program.stem}.buffy"
-    s.program.write_text(fill(spec.program.read_text(), cand["code"]))
+    sketch = spec.program.read_text()
+    s.program.write_text(delayed(sketch, fill(sketch, cand["code"]), cand.get("delay", 0),
+                                 spec.policy.get("holes", ())))
     return s
 
 
@@ -420,16 +437,17 @@ def search(spec, hardware: str | None = None, workers: int = 4, log=print,
                     key = tuple(sorted(cand["code"].items()))
                     if key in seen or key in new or key in dropped:
                         continue
-                    if fits(spec, cand["code"], hardware):
-                        new[key] = cand
-                    else:
+                    late = place(spec, cand["code"], hardware)
+                    if late is None:
                         dropped.add(key)
                         unfit += 1
-            todo = {key: c for key, c in new.items() if key not in known}
+                    else:
+                        new[key] = dict(cand, delay=late)
+            todo = {key: c for key, c in new.items() if (key, c["delay"]) not in known}
             for key, r in zip(todo, ex.map(_evaluate, [(spec, c) for c in todo.values()],
                                            chunksize=max(1, len(todo) // (8 * workers)))):
-                known[key] = r
-            seen.update({key: known[key] for key in new})
+                known[key, r["delay"]] = r
+            seen.update({key: known[key, c["delay"]] for key, c in new.items()})
             best = value(spec, ranked()[0]) if seen else float("inf")
             trace.append({"step": label, "programs": len(new), "do_not_fit": unfit,
                           "best": best, "seconds": round(time.time() - t0, 1)})
@@ -467,8 +485,8 @@ def search(spec, hardware: str | None = None, workers: int = 4, log=print,
 def finish(spec, row: dict, path: Path, note: str = "", hardware: str | None = None) -> dict:
     """Write the finished program, with its code and constants in place, compile that file, and
     prove its costs on the chain Buffy builds for it. For a pipeline, the file holds the
-    program stage by stage, and its chain must equal that of the program before the rewriting.
-    Returns the proved bounds."""
+    program stage by stage. Without the delay, its chain must equal that of the program before
+    the rewriting; the bounds are proved with the delay. Returns the proved bounds."""
     sketch = spec.program.read_text()
     text = set_constants(fill(sketch, row["code"]), row["H"])
     text = re.sub(r"(?m)^[ \t]+\n", "", text)             # lines left empty by an unused gap
@@ -491,7 +509,13 @@ def finish(spec, row: dict, path: Path, note: str = "", hardware: str | None = N
         staged = s.kernel({})
         if not same_chain(k, staged):
             raise ValueError("the staged program behaves differently")
-        k, out = staged, {"pipeline": la.summary()}
+        late = row.get("delay", 0)
+        if delay(la, hw) > late:
+            raise ValueError(f"the finished program is {delay(la, hw)} steps late, not {late}")
+        if late:
+            write(emit(text, _method(sketch), la, late))
+            staged = s.kernel({})
+        k, out = staged, {"pipeline": dict(la.summary(), delay=late)}
     certs = table_certificates(k, s)
     pi, _ = solve(k, {})
     return {"states": k.n, "proved": {n: c["g"] for n, c in certs.items()},

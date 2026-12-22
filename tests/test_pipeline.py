@@ -2,6 +2,7 @@
 installed). Tests that compile Buffy programs are skipped if buffyc-mc is not available."""
 
 import copy
+import itertools
 import random
 import sys
 import tempfile
@@ -15,9 +16,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from certsyn.analysis import stationary  # noqa: E402
 from certsyn.model import build, find_compiler  # noqa: E402
 from certsyn.pipeline import Hardware, Unsupported, check, emit, layout, same_chain  # noqa: E402
-from certsyn.sketch import (comparison, comparisons, completions, fill, fits,  # noqa: E402
-                            join, set_constants)
+from certsyn.sketch import (comparison, comparisons, completions, delayed,  # noqa: E402
+                            fill, join, place, set_constants)
 from certsyn.synth import Spec  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_sketch import _simulate_crossbar  # noqa: E402
 
 HERE = ROOT / "experiments" / "certsyn"
 PAIR = Hardware(registers=2, depth=4)
@@ -224,15 +228,47 @@ def test_one_read_scheduler_matches_a_hand_written_simulator():
     assert abs(mean - exact) < 5 * err + 0.01 * exact and err < 0.05 * exact
 
 
+def test_delay_follows_from_the_number_of_stages():
+    spec = Spec.load(HERE / "xbar_pipe_sketch.toml")
+    code = {hw: completions(spec, "SWITCH", comparison(spec, form, k), hw)[0]["code"]
+            for hw, form, k in (("pace4", "{mineq} < {k}", 1), ("pace3", "{mineq} < {k}", 1),
+                                ("pace2", "{mine} + {k} < {other}", 3))}
+    assert [place(spec, c, hw) for hw, c in code.items()] == [0, 1, 3]     # 4, 4 and 7 stages
+
+
+def test_delayed_programs_match_a_hand_written_simulator():
+    if not _compiler():
+        return
+    spec = Spec.load(HERE / "xbar_pipe_sketch.toml")
+    sketch = set_constants(spec.program.read_text(), {"B": 2})
+    cases = [("{mineq} < {k}", 1, lambda v: v["mineq"] < 1),
+             ("{mine} + {k} < {other}", 1, lambda v: v["mine"] + 1 < v["other"])]
+    with tempfile.TemporaryDirectory() as tmp:
+        for (form, k, switch), late in itertools.product(cases, (1, 3)):
+            code = completions(spec, "SWITCH", comparison(spec, form, k), None)[0]["code"]
+            path = Path(tmp) / "late.buffy"
+            path.write_text(delayed(sketch, fill(sketch, code), late))
+            chain = build(path)
+            pi, _ = stationary(chain.P)
+            exact = float(pi @ chain.rewards["all"]) / 0.8
+            runs = [_simulate_crossbar(switch, lambda v, R: 0, 100_000, s, late=late)
+                    for s in range(4)]
+            mean, err = np.mean(runs), np.std(runs, ddof=1) / 2
+            print(f"  {form} {late} steps late: computed {exact:.4f}, simulated {mean:.4f} "
+                  f"+- {err:.4f}")
+            assert abs(mean - exact) < 5 * err + 0.002
+
+
 def test_hardware_filters_the_grammar():
     spec = Spec.load(HERE / "xbar_pipe_sketch.toml")
     timer = comparison(spec, "{reg} >= ({cfg} == 1 ? {k} : {k} + 2)", 3)
     styles = [x["code"]["BUSY"] for x in completions(spec, "SWITCH", timer, "stages3")
-              if fits(spec, x["code"], "stages3")]
+              if place(spec, x["code"], "stages3") is not None]
     assert styles == ["reg < D - 1"]               # one register for both uses
     diff = completions(spec, "SWITCH", comparison(spec, "{mine} + {k} < {other}", 3), None)[0]
-    assert fits(spec, diff["code"], "stages8") and not fits(spec, diff["code"], "stages4")
-    assert not fits(spec, diff["code"], "reads2")
+    assert place(spec, diff["code"], "stages8") == 0
+    assert place(spec, diff["code"], "stages4") is None
+    assert place(spec, diff["code"], "reads2") is None
 
 
 if __name__ == "__main__":

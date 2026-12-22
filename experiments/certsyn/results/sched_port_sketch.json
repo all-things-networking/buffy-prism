@@ -6,7 +6,7 @@
   "weight": 1.9058570896561957e-05,
   "states": 38454,
   "stages": 5,
-  "seconds": 10.3
+  "seconds": 10.5
  },
  "hardware": {
   "one_read_no_register": {
@@ -59,42 +59,42 @@
    },
    "programs": 18,
    "errors": [],
-   "seconds": 15.3,
+   "seconds": 16.0,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 6,
      "do_not_fit": 16,
      "best": 4.783150481809584e-07,
-     "seconds": 5.0
+     "seconds": 5.7
     },
     {
      "step": "1 comparison, constants +- 4",
      "programs": 4,
      "do_not_fit": 0,
      "best": 2.0808862584331582e-07,
-     "seconds": 7.5
+     "seconds": 8.2
     },
     {
      "step": "1 comparison, constants +- 4",
      "programs": 1,
      "do_not_fit": 0,
      "best": 2.0808862584331582e-07,
-     "seconds": 9.1
+     "seconds": 10.0
     },
     {
      "step": "1 comparison, constants +- 2",
      "programs": 3,
      "do_not_fit": 0,
      "best": 2.0808862584331582e-07,
-     "seconds": 11.5
+     "seconds": 12.3
     },
     {
      "step": "1 comparison, constants +- 1",
      "programs": 4,
      "do_not_fit": 0,
      "best": 2.0808862584331582e-07,
-     "seconds": 15.2
+     "seconds": 15.9
     }
    ],
    "finished": {
@@ -115,10 +115,13 @@
      "operations": 5,
      "registers_together": 0,
      "update_depth": 0,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 23.60121741548466,
+   "delay": 0,
+   "bound_at_delay": 8.816860134181769e-09,
    "runners_up": [
     {
      "code": {
@@ -234,63 +237,63 @@
    },
    "programs": 43,
    "errors": [],
-   "seconds": 56.4,
+   "seconds": 60.0,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 10,
      "do_not_fit": 12,
      "best": 1.663096481598583e-07,
-     "seconds": 7.7
+     "seconds": 7.6
     },
     {
      "step": "1 comparison, constants +- 4",
      "programs": 8,
      "do_not_fit": 0,
      "best": 1.2431361312718317e-07,
-     "seconds": 14.5
+     "seconds": 14.0
     },
     {
      "step": "1 comparison, constants +- 4",
      "programs": 4,
      "do_not_fit": 0,
      "best": 1.2431361312718317e-07,
-     "seconds": 22.1
+     "seconds": 20.9
     },
     {
      "step": "1 comparison, constants +- 2",
      "programs": 7,
      "do_not_fit": 0,
      "best": 1.170531885115773e-07,
-     "seconds": 31.1
+     "seconds": 29.9
     },
     {
      "step": "1 comparison, constants +- 2",
      "programs": 2,
      "do_not_fit": 0,
      "best": 1.146306886605042e-07,
-     "seconds": 39.1
+     "seconds": 38.7
     },
     {
      "step": "1 comparison, constants +- 2",
      "programs": 2,
      "do_not_fit": 0,
      "best": 1.146306886605042e-07,
-     "seconds": 44.4
+     "seconds": 44.8
     },
     {
      "step": "1 comparison, constants +- 1",
      "programs": 8,
      "do_not_fit": 0,
      "best": 1.1364424442309071e-07,
-     "seconds": 51.1
+     "seconds": 52.3
     },
     {
      "step": "1 comparison, constants +- 1",
      "programs": 2,
      "do_not_fit": 0,
      "best": 1.1364424442309071e-07,
-     "seconds": 56.4
+     "seconds": 59.8
     }
    ],
    "finished": {
@@ -311,10 +314,13 @@
      "operations": 8,
      "registers_together": 1,
      "update_depth": 0,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 12.889424865938425,
+   "delay": 0,
+   "bound_at_delay": 8.816860134181769e-09,
    "runners_up": [
     {
      "code": {
@@ -432,21 +438,21 @@
    },
    "programs": 34,
    "errors": [],
-   "seconds": 32.3,
+   "seconds": 36.6,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 18,
      "do_not_fit": 4,
      "best": 9.329408764302503e-09,
-     "seconds": 16.8
+     "seconds": 19.7
     },
     {
      "step": "1 comparison, constants +- 4",
      "programs": 16,
      "do_not_fit": 0,
      "best": 8.901470184597736e-09,
-     "seconds": 32.2
+     "seconds": 36.5
     }
    ],
    "finished": {
@@ -467,10 +473,13 @@
      "operations": 9,
      "registers_together": 1,
      "update_depth": 0,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 1.0095980042983863,
+   "delay": 0,
+   "bound_at_delay": 8.816860134181769e-09,
    "runners_up": [
     {
      "code": {
@@ -584,21 +593,21 @@
    },
    "programs": 18,
    "errors": [],
-   "seconds": 7.9,
+   "seconds": 7.5,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 10,
      "do_not_fit": 12,
      "best": 9.239063248322362e-09,
-     "seconds": 4.4
+     "seconds": 4.6
     },
     {
      "step": "1 comparison, constants +- 4",
      "programs": 8,
      "do_not_fit": 0,
      "best": 8.871762392686999e-09,
-     "seconds": 7.8
+     "seconds": 7.3
     }
    ],
    "finished": {
@@ -619,10 +628,13 @@
      "operations": 7,
      "registers_together": 0,
      "update_depth": 0,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 1.0062261567511197,
+   "delay": 0,
+   "bound_at_delay": 8.816860134181769e-09,
    "runners_up": [
     {
      "code": {

@@ -6,7 +6,7 @@
   "weight": 0.0,
   "states": 36408,
   "stages": 6,
-  "seconds": 2.3
+  "seconds": 2.6
  },
  "hardware": {
   "stages3": {
@@ -36,28 +36,28 @@
    },
    "programs": 43,
    "errors": [],
-   "seconds": 13.2,
+   "seconds": 11.9,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 19,
-     "do_not_fit": 42,
+     "do_not_fit": 44,
      "best": 0.05922631743320034,
-     "seconds": 5.0
+     "seconds": 4.7
     },
     {
      "step": "2 comparisons",
      "programs": 24,
-     "do_not_fit": 840,
+     "do_not_fit": 888,
      "best": 0.05922631743320034,
-     "seconds": 13.1
+     "seconds": 11.8
     },
     {
      "step": "3 comparisons",
      "programs": 0,
      "do_not_fit": 0,
      "best": 0.05922631743320034,
-     "seconds": 13.1
+     "seconds": 11.8
     }
    ],
    "finished": {
@@ -74,10 +74,13 @@
      "operations": 13,
      "registers_together": 2,
      "update_depth": 4,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 2.769762908093456,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -162,28 +165,28 @@
    },
    "programs": 50,
    "errors": [],
-   "seconds": 4.3,
+   "seconds": 4.6,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 26,
-     "do_not_fit": 35,
+     "do_not_fit": 37,
      "best": 0.028009346817136713,
      "seconds": 1.1
     },
     {
      "step": "2 comparisons",
      "programs": 24,
-     "do_not_fit": 960,
+     "do_not_fit": 1012,
      "best": 0.028009346817136713,
-     "seconds": 4.2
+     "seconds": 4.5
     },
     {
      "step": "3 comparisons",
      "programs": 0,
      "do_not_fit": 0,
      "best": 0.028009346817136713,
-     "seconds": 4.2
+     "seconds": 4.5
     }
    ],
    "finished": {
@@ -200,10 +203,13 @@
      "operations": 12,
      "registers_together": 2,
      "update_depth": 4,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 1.309877994381977,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -288,28 +294,28 @@
    },
    "programs": 52,
    "errors": [],
-   "seconds": 9.6,
+   "seconds": 9.9,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 38,
-     "do_not_fit": 23,
+     "do_not_fit": 25,
      "best": 0.028009346817136713,
-     "seconds": 1.4
+     "seconds": 1.3
     },
     {
      "step": "2 comparisons",
      "programs": 14,
-     "do_not_fit": 874,
+     "do_not_fit": 918,
      "best": 0.028009346817136713,
-     "seconds": 6.5
+     "seconds": 6.2
     },
     {
      "step": "3 comparisons",
      "programs": 0,
-     "do_not_fit": 888,
+     "do_not_fit": 936,
      "best": 0.028009346817136713,
-     "seconds": 9.5
+     "seconds": 9.8
     }
    ],
    "finished": {
@@ -326,10 +332,13 @@
      "operations": 12,
      "registers_together": 2,
      "update_depth": 4,
-     "copies": []
+     "copies": [],
+     "delay": 0
     }
    },
    "over_bound": 1.309877994381977,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -419,30 +428,30 @@
      "&&"
     ]
    },
-   "programs": 92,
+   "programs": 108,
    "errors": [],
-   "seconds": 12.1,
+   "seconds": 14.5,
    "trace": [
     {
      "step": "1 comparison",
-     "programs": 38,
+     "programs": 40,
      "do_not_fit": 23,
      "best": 0.028009346817136713,
-     "seconds": 0.2
+     "seconds": 0.8
     },
     {
      "step": "2 comparisons",
-     "programs": 40,
-     "do_not_fit": 848,
+     "programs": 54,
+     "do_not_fit": 774,
      "best": 0.026497451000205348,
-     "seconds": 6.8
+     "seconds": 9.0
     },
     {
      "step": "3 comparisons",
      "programs": 14,
-     "do_not_fit": 774,
+     "do_not_fit": 814,
      "best": 0.026497451000205348,
-     "seconds": 12.0
+     "seconds": 14.4
     }
    ],
    "finished": {
@@ -462,10 +471,13 @@
      "copies": [
       "cfg",
       "wait"
-     ]
+     ],
+     "delay": 0
     }
    },
    "over_bound": 1.2391730588714884,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -555,30 +567,30 @@
      "&&"
     ]
    },
-   "programs": 252,
+   "programs": 266,
    "errors": [],
-   "seconds": 22.0,
+   "seconds": 20.8,
    "trace": [
     {
      "step": "1 comparison",
-     "programs": 44,
+     "programs": 46,
      "do_not_fit": 17,
      "best": 0.028009346817136713,
-     "seconds": 1.0
+     "seconds": 1.1
     },
     {
      "step": "2 comparisons",
-     "programs": 142,
-     "do_not_fit": 458,
+     "programs": 150,
+     "do_not_fit": 470,
      "best": 0.026366362462464224,
-     "seconds": 15.2
+     "seconds": 14.7
     },
     {
      "step": "3 comparisons",
-     "programs": 66,
-     "do_not_fit": 622,
+     "programs": 70,
+     "do_not_fit": 650,
      "best": 0.026366362462464224,
-     "seconds": 21.9
+     "seconds": 20.7
     }
    ],
    "finished": {
@@ -598,10 +610,13 @@
      "copies": [
       "cfg",
       "wait"
-     ]
+     ],
+     "delay": 0
     }
    },
    "over_bound": 1.233042605633009,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -697,30 +712,30 @@
      "||"
     ]
    },
-   "programs": 524,
+   "programs": 554,
    "errors": [],
-   "seconds": 33.9,
+   "seconds": 24.5,
    "trace": [
     {
      "step": "1 comparison",
-     "programs": 44,
+     "programs": 46,
      "do_not_fit": 17,
      "best": 0.028009346817136713,
      "seconds": 0.2
     },
     {
      "step": "2 comparisons",
-     "programs": 310,
+     "programs": 330,
      "do_not_fit": 290,
      "best": 0.026366362462464224,
-     "seconds": 13.3
+     "seconds": 11.1
     },
     {
      "step": "3 comparisons",
-     "programs": 170,
-     "do_not_fit": 440,
+     "programs": 178,
+     "do_not_fit": 452,
      "best": 0.024740926451838403,
-     "seconds": 33.8
+     "seconds": 24.4
     }
    ],
    "finished": {
@@ -740,10 +755,13 @@
      "copies": [
       "cfg",
       "wait"
-     ]
+     ],
+     "delay": 0
     }
    },
    "over_bound": 1.1570278782816326,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -835,28 +853,28 @@
    },
    "programs": 118,
    "errors": [],
-   "seconds": 13.5,
+   "seconds": 9.7,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 26,
-     "do_not_fit": 35,
+     "do_not_fit": 37,
      "best": 0.028009346817136713,
-     "seconds": 0.3
+     "seconds": 0.2
     },
     {
      "step": "2 comparisons",
      "programs": 64,
-     "do_not_fit": 920,
+     "do_not_fit": 972,
      "best": 0.026497451000205348,
-     "seconds": 9.6
+     "seconds": 6.7
     },
     {
      "step": "3 comparisons",
      "programs": 28,
-     "do_not_fit": 760,
+     "do_not_fit": 800,
      "best": 0.026497451000205348,
-     "seconds": 13.4
+     "seconds": 9.6
     }
    ],
    "finished": {
@@ -876,10 +894,13 @@
      "copies": [
       "cfg",
       "wait"
-     ]
+     ],
+     "delay": 0
     }
    },
    "over_bound": 1.2391730588714884,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -971,28 +992,28 @@
    },
    "programs": 97,
    "errors": [],
-   "seconds": 8.7,
+   "seconds": 6.5,
    "trace": [
     {
      "step": "1 comparison",
      "programs": 23,
-     "do_not_fit": 38,
+     "do_not_fit": 40,
      "best": 0.028009346817136713,
      "seconds": 0.2
     },
     {
      "step": "2 comparisons",
      "programs": 52,
-     "do_not_fit": 932,
+     "do_not_fit": 984,
      "best": 0.026497451000205348,
-     "seconds": 4.6
+     "seconds": 3.4
     },
     {
      "step": "3 comparisons",
      "programs": 22,
-     "do_not_fit": 766,
+     "do_not_fit": 806,
      "best": 0.026497451000205348,
-     "seconds": 8.7
+     "seconds": 6.5
     }
    ],
    "finished": {
@@ -1012,10 +1033,13 @@
      "copies": [
       "cfg",
       "wait"
-     ]
+     ],
+     "delay": 0
     }
    },
    "over_bound": 1.2391730588714884,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
    "runners_up": [
     {
      "code": {
@@ -1071,6 +1095,552 @@
      },
      "H": {},
      "value": 0.02649745100020599
+    }
+   ]
+  },
+  "pace6": {
+   "code": {
+    "SWITCH": "(mineq < 1) && (otherq > 0)",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "(mineq < 1) && (otherq > 0)",
+    "state": null,
+    "reads": [
+     "mineq",
+     "otherq"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{otherq} > {k}",
+      0
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 444,
+   "errors": [],
+   "seconds": 26.5,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 46,
+     "do_not_fit": 17,
+     "best": 0.028009346817136713,
+     "seconds": 1.1
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 330,
+     "do_not_fit": 290,
+     "best": 0.026497451000205348,
+     "seconds": 20.9
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 68,
+     "do_not_fit": 760,
+     "best": 0.026497451000205348,
+     "seconds": 26.4
+    }
+   ],
+   "finished": {
+    "states": 564,
+    "proved": {
+     "loss": 0.026497451000205348
+    },
+    "computed": {
+     "loss": 0.026497451000147703
+    },
+    "pipeline": {
+     "stages": 6,
+     "reads": 0,
+     "operations": 17,
+     "registers_together": 2,
+     "update_depth": 2,
+     "copies": [
+      "cfg",
+      "wait"
+     ],
+     "delay": 0
+    }
+   },
+   "over_bound": 1.2391730588714884,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (otherq > 0)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.02649745100020599
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.026497451000207548
+    },
+    {
+     "code": {
+      "SWITCH": "mineq < 1",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    },
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (mineq < 2)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    }
+   ]
+  },
+  "pace4": {
+   "code": {
+    "SWITCH": "mineq < 1",
+    "BUSY": "wait > 0",
+    "COUNT": "wait = wait - 1;",
+    "START": "wait = D - 1;",
+    "AFTER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "mineq < 1",
+    "state": null,
+    "reads": [
+     "mineq"
+    ],
+    "size": 3,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ]
+    ],
+    "ops": []
+   },
+   "programs": 526,
+   "errors": [],
+   "seconds": 29.2,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 46,
+     "do_not_fit": 17,
+     "best": 0.028009346817136713,
+     "seconds": 1.8
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 330,
+     "do_not_fit": 290,
+     "best": 0.028009346817136713,
+     "seconds": 15.2
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 150,
+     "do_not_fit": 462,
+     "best": 0.028009346817136713,
+     "seconds": 29.1
+    }
+   ],
+   "finished": {
+    "states": 566,
+    "proved": {
+     "loss": 0.028009346817136713
+    },
+    "computed": {
+     "loss": 0.028009346817079873
+    },
+    "pipeline": {
+     "stages": 4,
+     "reads": 0,
+     "operations": 12,
+     "registers_together": 2,
+     "update_depth": 4,
+     "copies": [],
+     "delay": 0
+    }
+   },
+   "over_bound": 1.309877994381977,
+   "delay": 0,
+   "bound_at_delay": 0.02138317227808076,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "mineq < 1",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.028009346817136713
+    },
+    {
+     "code": {
+      "SWITCH": "((m1 < 2 && m2 < 2) && (other > 1)) || (mine + 2 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.03341236553798774
+    },
+    {
+     "code": {
+      "SWITCH": "((m1 < 2 && m2 < 2) && (other > 1)) || (mine + 1 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.0338035968637644
+    },
+    {
+     "code": {
+      "SWITCH": "((m1 < 2 && m2 < 2) && (other > 1)) || (mine + 3 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.03382879140428783
+    },
+    {
+     "code": {
+      "SWITCH": "((m1 < 2 && m2 < 2) && (other > 1)) || (mine + 4 < other)",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.03413874329882245
+    }
+   ]
+  },
+  "pace3": {
+   "code": {
+    "SWITCH": "(mine + 0 < other) && (reg >= 2)",
+    "BUSY": "reg < D - 1",
+    "COUNT": "reg = reg + 1;",
+    "START": "reg = 0;",
+    "AFTER": "reg = reg < R ? reg + 1 : R;"
+   },
+   "H": {},
+   "cond": {
+    "code": "(mine + 0 < other) && (reg >= 2)",
+    "state": null,
+    "reads": [
+     "mine",
+     "other",
+     "reg"
+    ],
+    "size": 9,
+    "parts": [
+     [
+      "{mine} + {k} < {other}",
+      0
+     ],
+     [
+      "{reg} >= {k}",
+      2
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 376,
+   "errors": [],
+   "seconds": 35.4,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 46,
+     "do_not_fit": 17,
+     "best": 0.039733540410319734,
+     "seconds": 1.6
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 330,
+     "do_not_fit": 290,
+     "best": 0.037945325569131425,
+     "seconds": 32.1
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 0,
+     "do_not_fit": 936,
+     "best": 0.037945325569131425,
+     "seconds": 35.4
+    }
+   ],
+   "finished": {
+    "states": 4762,
+    "proved": {
+     "loss": 0.037945325569131425
+    },
+    "computed": {
+     "loss": 0.03794532556907711
+    },
+    "pipeline": {
+     "stages": 6,
+     "reads": 4,
+     "operations": 18,
+     "registers_together": 2,
+     "update_depth": 4,
+     "copies": [
+      "cfg"
+     ],
+     "delay": 1
+    }
+   },
+   "over_bound": 1.774541451364914,
+   "delay": 1,
+   "bound_at_delay": 0.030385665448613534,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.037945325569131425
+    },
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 3)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.038986314694153604
+    },
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.03973354041031754
+    },
+    {
+     "code": {
+      "SWITCH": "mine + 0 < other",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.039733540410319734
+    },
+    {
+     "code": {
+      "SWITCH": "(m1 < 2 && m2 < 2) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.03979875869122773
+    }
+   ]
+  },
+  "pace2": {
+   "code": {
+    "SWITCH": "(mine + 0 < other) && (reg >= 2)",
+    "BUSY": "reg < D - 1",
+    "COUNT": "reg = reg + 1;",
+    "START": "reg = 0;",
+    "AFTER": "reg = reg < R ? reg + 1 : R;"
+   },
+   "H": {},
+   "cond": {
+    "code": "(mine + 0 < other) && (reg >= 2)",
+    "state": null,
+    "reads": [
+     "mine",
+     "other",
+     "reg"
+    ],
+    "size": 9,
+    "parts": [
+     [
+      "{mine} + {k} < {other}",
+      0
+     ],
+     [
+      "{reg} >= {k}",
+      2
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 244,
+   "errors": [],
+   "seconds": 52.5,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 46,
+     "do_not_fit": 17,
+     "best": 0.0450886507597995,
+     "seconds": 6.1
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 198,
+     "do_not_fit": 630,
+     "best": 0.04456429450325255,
+     "seconds": 48.6
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 0,
+     "do_not_fit": 936,
+     "best": 0.04456429450325255,
+     "seconds": 52.3
+    }
+   ],
+   "finished": {
+    "states": 5118,
+    "proved": {
+     "loss": 0.04456429450325255
+    },
+    "computed": {
+     "loss": 0.04456429450321154
+    },
+    "pipeline": {
+     "stages": 6,
+     "reads": 4,
+     "operations": 18,
+     "registers_together": 2,
+     "update_depth": 4,
+     "copies": [
+      "cfg"
+     ],
+     "delay": 2
+    }
+   },
+   "over_bound": 2.0840824702578886,
+   "delay": 2,
+   "bound_at_delay": 0.03677479566904751,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 2)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.04456429450325255
+    },
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 1)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.045088650759799336
+    },
+    {
+     "code": {
+      "SWITCH": "mine + 0 < other",
+      "BUSY": "wait > 0",
+      "COUNT": "wait = wait - 1;",
+      "START": "wait = D - 1;",
+      "AFTER": ""
+     },
+     "H": {},
+     "value": 0.0450886507597995
+    },
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 3)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.045352656215996004
+    },
+    {
+     "code": {
+      "SWITCH": "(mine + 0 < other) && (reg >= 4)",
+      "BUSY": "reg < D - 1",
+      "COUNT": "reg = reg + 1;",
+      "START": "reg = 0;",
+      "AFTER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.048114590775437324
     }
    ]
   }

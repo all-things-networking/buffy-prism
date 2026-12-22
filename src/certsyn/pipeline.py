@@ -1,7 +1,7 @@
 """Fit a Buffy method into a switch pipeline.
 
 The hardware model follows the Banzai machine of Domino (Sivaraman et al., SIGCOMM 2016). One
-time step is one pass through a pipeline of stages:
+pass through a pipeline of stages makes the decision for one time step:
 
   - A stage holds operations on two or three values (+, -, *, comparison, and, or, select).
     An operation uses results of earlier stages only.
@@ -13,6 +13,10 @@ time step is one pass through a pipeline of stages:
   - The queue lengths are a memory in one stage with `reads` ports: at most that many lengths
     are read per step. A bit computed earlier can choose which length a port reads. Whether a
     queue is empty is a flag, available from the start.
+  - `pace` stages take as long as one time step (one packet time). A new pass starts in every
+    step. A pass with more stages than that ends in a later step, so its decision is carried
+    out `delay` steps after it saw the queues. Registers are in one stage, so every pass sees
+    the updates of the passes before it, and the delay changes only when packets are sent.
 
 `layout` turns a method's body into straight-line code: branches become selects, as in Domino.
 If a one-bit register is needed early and written late, the code that depends on it is computed
@@ -49,6 +53,7 @@ class Hardware:
     registers: int = 2                 # registers updated together
     depth: int = 3                     # operations chained inside a register update
     memory: int = 99                   # registers in total
+    pace: int = 99                     # stages that take as long as one time step
 
 
 # --- expressions as a shared graph ----------------------------------------------------------
@@ -217,7 +222,8 @@ def method(text: str, name: str) -> tuple[int, int, list[str]]:
 class Reader:
     """Executes a method's body symbolically, once."""
 
-    def __init__(self, text: str, name: str):
+    def __init__(self, text: str, name: str, holes=()):
+        self.holes = set(holes)        # constants without a value yet, used as probabilities
         start, end, self.queues = method(text, name)
         body = re.sub(r"//[^\n]*", "", text[start:end])
         self.toks, i = [], 0
@@ -337,10 +343,9 @@ class Reader:
             self.take()
             self.take("bernoulli")
             self.take("(")
-            p = self.expr()
+            v = self.take() if self.peek() in self.holes else self.static(self.expr())
             self.take(")")
             self.draws += 1
-            v = self.static(p)
             bit = (self.g.const(bool(v)) if v in (0, 1)
                    else self.g.raw("draw", self.draws, v))
             self.env[name] = self.g.num(bit)
@@ -673,10 +678,15 @@ def check(la: Layout, hw: Hardware) -> list[str]:
     return list(dict.fromkeys(bad))
 
 
-def layout(text: str, name: str, hw: Hardware) -> tuple[Layout | None, list[str]]:
-    """The smallest layout of the method that passes `check`, or the reasons of the one that
-    comes closest."""
-    rd = Reader(text, name)
+def delay(la: Layout, hw: Hardware) -> int:
+    """How many steps after a pass sees the queues its decision is carried out."""
+    return max(0, -(-la.stages // hw.pace) - 1)
+
+
+def layout(text: str, name: str, hw: Hardware, holes=()) -> tuple[Layout | None, list[str]]:
+    """The layout of the method with the fewest stages that passes `check`, or the reasons of
+    the one that comes closest."""
+    rd = Reader(text, name, holes)
     g = rd.g
     nxt = {r: rd.env[r] for r in rd.registers}
     idle = {r: g.reg(r) if rd.registers[r] != "bool" else g.raw("reg", r) for r in nxt}
@@ -724,8 +734,9 @@ def layout(text: str, name: str, hw: Hardware) -> tuple[Layout | None, list[str]
 
 # --- writing the layout as a program ---------------------------------------------------------
 
-def emit(text: str, name: str, la: Layout) -> str:
-    """The program with the method's body replaced by the layout: one block per stage."""
+def emit(text: str, name: str, la: Layout, late: int = 0) -> str:
+    """The program with the method's body replaced by the layout: one block per stage. With
+    `late` > 0, every decision waits that many steps in registers before it is carried out."""
     g = la.graph
     order = g.below([*la.next.values(), *(m[0] for m in la.moves)])
     names: dict[int, str] = {}
@@ -760,7 +771,8 @@ def emit(text: str, name: str, la: Layout) -> str:
         if n[0] == "draw":
             decls.append(f"local int {t}_d;")
             decls.append(f"local bool {t};")
-            blocks[s] += [f"{t}_d ~ bernoulli({n[2]:g});", f"{t} = {t}_d == 1;"]
+            p = n[2] if isinstance(n[2], str) else f"{n[2]:g}"
+            blocks[s] += [f"{t}_d ~ bernoulli({p});", f"{t} = {t}_d == 1;"]
         else:
             decls.append(f"local {'bool' if g.is_bool(i) else 'int'} {t};")
             blocks[s].append(f"{t} = {show(i, True)};")
@@ -798,13 +810,31 @@ def emit(text: str, name: str, la: Layout) -> str:
     for k, regs in enumerate(la.groups):   # registers written but not read by later code
         if k not in done:
             raise Unsupported(f"no stage for {', '.join(regs)}")
+    # Decisions on their way: go<i>_<j> is made j steps ago.
+    bits = []
+    for c, *_ in la.moves:
+        c = g.neg(c) if g.nodes[c][0] == "not" else c
+        if late and g.value(c) is None and c not in bits:
+            bits.append(c)
+    decls += [f"global int<0..1> go{i}_{j} = 0;" for i in range(1, len(bits) + 1)
+              for j in range(1, late + 1)]
     lines = [*decls, ""]
     for s, b in blocks.items():
         lines += [f"// stage {s}", *b, ""]
-    lines.append("// sending")
+    lines.append(f"// sending: the decision made {late} step{'s' * (late > 1)} ago" if late
+                 else "// sending")
     for c, src, dst, n in la.moves:
         m = f"move-p({src}, {dst}, {n});"
-        lines.append(m if g.value(c) is True else f"if ({show(c, True)}) {{ {m} }}")
+        flip = g.nodes[c][0] == "not"
+        base = g.neg(c) if flip else c
+        test = (show(c, True) if base not in bits else
+                f"go{bits.index(base) + 1}_{late} == {0 if flip else 1}")
+        lines.append(m if g.value(c) is True else f"if ({test}) {{ {m} }}")
+    if bits:
+        lines += ["", "// decisions on their way"]
+    for i, c in enumerate(bits, 1):
+        lines += [f"go{i}_{j} = go{i}_{j - 1};" for j in range(late, 1, -1)]
+        lines.append(f"go{i}_1 = {show(c)} ? 1 : 0;")
     start, end, _ = method(text, name)
     body = "\n".join(("    " + x).rstrip() for x in lines)
     return text[:start] + "\n" + body + "\n" + text[end:]

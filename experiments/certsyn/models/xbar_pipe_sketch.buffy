@@ -24,6 +24,8 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     local int mineq;       // how many of its two queues are non-empty (request bits)
     local int otherq;
     local int burst;       // packets in the other connection's bursty queue
+    local int m1;          // packets in each of the two queues of the connection in use
+    local int m2;
     coin ~ bernoulli(ANY);
     mine = cfg == 0 ? backlog-p(v00) + backlog-p(v11) : backlog-p(v01) + backlog-p(v10);
     other = cfg == 0 ? backlog-p(v01) + backlog-p(v10) : backlog-p(v00) + backlog-p(v11);
@@ -32,6 +34,8 @@ xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
     otherq = cfg == 0 ? (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0)
                       : (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0);
     burst = cfg == 0 ? backlog-p(v10) : backlog-p(v00);
+    m1 = cfg == 0 ? backlog-p(v00) : backlog-p(v01);
+    m2 = cfg == 0 ? backlog-p(v11) : backlog-p(v10);
     if (??BUSY) {
         ??COUNT
     } else if (??SWITCH) {

@@ -7,6 +7,8 @@ program = "models/xbar_pipe_sketch.buffy"
 mine   = { code = "mine" }          # packets the connection in use can send
 other  = { code = "other" }         # packets waiting for the other connection
 burst  = { code = "burst" }         # those of its bursty queue
+m1     = { code = "m1" }            # packets in each queue of the connection in use
+m2     = { code = "m2" }
 mineq  = { code = "mineq" }         # how many of its two queues are non-empty
 otherq = { code = "otherq" }
 cfg    = { code = "cfg" }           # the connection in use
@@ -19,6 +21,7 @@ forms = [
     { text = "{other} > {k}",           k = [1, 7, 1] },
     { text = "{mine} + {k} < {other}",  k = [0, 6, 1] },
     { text = "{burst} > {k}",           k = [1, 3, 1] },
+    { text = "{m1} < {k} && {m2} < {k}", k = [2, 3, 1] },
     { text = "{mineq} < {k}",           k = [1, 2, 1] },
     { text = "{otherq} > {k}",          k = [0, 1, 1] },
     { text = "{reg} >= {k}",            k = [1, 7, 1] },
@@ -91,6 +94,37 @@ stages = 8
 reads = 0
 registers = 2
 depth = 4
+
+# The same pipeline when `pace` stages take as long as one packet time. A program with more
+# stages than that acts on queue lengths from earlier steps: one step for every further `pace`
+# stages or part of them.
+[hardware.pace6]
+stages = 8
+reads = 4
+registers = 2
+depth = 4
+pace = 6
+
+[hardware.pace4]
+stages = 8
+reads = 4
+registers = 2
+depth = 4
+pace = 4
+
+[hardware.pace3]
+stages = 8
+reads = 4
+registers = 2
+depth = 4
+pace = 3
+
+[hardware.pace2]
+stages = 8
+reads = 4
+registers = 2
+depth = 4
+pace = 2
 
 [bound]
 fill = { SWITCH = "coin == 1", BUSY = "wait > 0", COUNT = "wait = wait - 1;", START = "wait = D - 1;", AFTER = "" }

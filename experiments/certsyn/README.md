@@ -147,6 +147,20 @@ code, checks that its chain is the same, and proves the staged program.
 With two bits of memory, the scheduler that reads one length per step is proved within 1.0% of
 the lower bound over all programs. Each search took under a minute.
 
+A pass with more stages than fit into one packet time carries out its decision in a later step.
+The crossbar pipelines below have eight stages.
+
+| stages per packet time | synthesised condition for changing | stages used | delay | proved loss |
+|---|---|---|---|---|
+| 8 | `((mineq < 1) && (other > 1)) \|\| (mine + 3 < other)` | 8 | 0 | 2.475% |
+| 6 | `(mineq < 1) && (otherq > 0)` | 6 | 0 | 2.650% |
+| 4 | `mineq < 1` | 4 | 0 | 2.801% |
+| 3 | `(mine < other) && (reg >= 2)` | 6 | 1 step | 3.795% |
+| 2 | `(mine < other) && (reg >= 2)` | 6 | 2 steps | 4.457% |
+
+A program that acts at least one step late is proved to lose at least 3.038%, so with four stages
+per packet time no longer program beats `mineq < 1`.
+
 ## How it works
 
 1. **Front end.** `buffyc-mc --target jani` compiles the program (holes passed as `-D NAME=v`);
@@ -187,7 +201,8 @@ the lower bound over all programs. Each search took under a minute.
    separate certificate bounds the objective from below over all programs that fill the gaps.
 7. **Pipelines** (`src/certsyn/pipeline.py`). A layout pass modelled on Domino's Banzai machine
    assigns the operations of a method to stages. Candidates that do not fit are dropped before
-   they are compiled. A separate check tests the finished layout against the hardware limits.
+   they are compiled, and those that take longer than a packet time act late. A separate check
+   tests the finished layout against the hardware limits.
 
 ## Running it
 
@@ -209,7 +224,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/xbar_pipe_sketch.toml
 .venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/sched_port_sketch.toml
                                        # fill the gaps for every kind of hardware (about 10 min each
-                                       # for the first two, 2 min each for the pipelines);
+                                       # for the first two, 2 to 5 min for the pipelines);
                                        # --template NAME then finds template certificates (about 5 min)
 .venv/bin/python tests/test_certsyn.py                     # unit tests
 .venv/bin/python tests/test_sketch.py                      # unit tests of code holes
@@ -241,7 +256,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 - `models/sched_sketch.buffy` + `sched_sketch.toml`: the two-flow scheduler with a gap `??SEE`
   for its condition and a probability hole on each side. Hardware: `adder`, `thresholds`.
 - `models/xbar_pipe_sketch.buffy` + `xbar_pipe_sketch.toml`: the crossbar with a second choice,
-  how the program keeps time. Hardware: pipelines of 3 to 8 stages, and 0, 2 or 4 reads.
+  how the program keeps time. Hardware: pipelines of 3 to 8 stages, 0, 2 or 4 reads, and 2 to 6
+  stages per packet time.
 - `models/sched_port_sketch.buffy` + `sched_port_sketch.toml`: the scheduler with gaps for what
   it reads and what it keeps. Hardware: one read per step with 0, 1 or 2 registers, or two reads.
 
@@ -258,8 +274,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 - The search over code is a beam search and can miss a better program. For the crossbar the
   proved loss is 1.16x to 2.77x the lower bound, and that bound is for programs that see every
   queue, so what the hardware hides can account for some of the gap.
-- The pipeline model has no delay between reading a queue length and acting on it. Its layout
-  pass is greedy and can reject a program that would fit.
+- The pipeline model counts the delay in whole time steps. Its layout pass is greedy: it can
+  reject a program that would fit, or give it a longer delay than it needs.
 - Number holes are compile-time constants searched on a grid, one coordinate at a time.
   Giving up on a requirement after the coarse grid is a heuristic: it can reject a candidate
   whose certificate refinement would have accepted, never accept a wrong one.

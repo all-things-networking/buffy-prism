@@ -88,13 +88,15 @@ def test_conditions_join_and_move():
     assert len(moved) == 4 and (("{q0} < {k}", 3), ("{q1} < {q0} + {k}", 9)) in moved
 
 
-def _simulate_crossbar(switch, remember, steps, seed, B=2, D=2, R=6):
-    """The crossbar of xbar_sketch.buffy written by hand: the fraction of packets lost."""
+def _simulate_crossbar(switch, remember, steps, seed, B=2, D=2, R=6, late=0):
+    """The crossbar of xbar_sketch.buffy written by hand: the fraction of packets lost. The
+    program's decision to send is carried out `late` steps after it is made."""
     rng = random.Random(seed)
     q = {"00": 0, "11": 0, "01": 0, "10": 0}
     serves = (("00", "11"), ("01", "10"))
     burst = {"00": (2, .15), "11": (1, .25), "01": (1, .15), "10": (2, .05)}
     cfg = wait = reg = lost = came = 0
+    under_way = [()] * late
     for _ in range(steps):
         for f, (size, p) in burst.items():
             if rng.random() < p:
@@ -106,14 +108,17 @@ def _simulate_crossbar(switch, remember, steps, seed, B=2, D=2, R=6):
         v = {"mine": sum(q[f] for f in mine), "other": sum(q[f] for f in other),
              "mineq": sum(q[f] > 0 for f in mine), "otherq": sum(q[f] > 0 for f in other),
              "cfg": cfg, "reg": reg}
+        send = ()
         if wait > 0:
             wait -= 1
         elif switch(v):
             cfg, wait, reg = 1 - cfg, D - 1, 0
         else:
-            for f in mine:
-                q[f] = max(q[f] - 1, 0)
+            send = mine
             reg = remember(v, R)
+        under_way.append(send)
+        for f in under_way.pop(0):
+            q[f] = max(q[f] - 1, 0)
     return lost / came
 
 

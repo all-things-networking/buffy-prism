@@ -139,8 +139,8 @@ candidate is within `tie` of the bound, the search stops.
 
 A switch computes a decision in a pipeline of short stages.
 [`pipeline.py`](../../src/certsyn/pipeline.py) checks whether a whole method fits into one. The
-model follows the Banzai machine of Domino (Sivaraman et al., SIGCOMM 2016). One time step is
-one pass through the pipeline.
+model follows the Banzai machine of Domino (Sivaraman et al., SIGCOMM 2016). One pass through the
+pipeline makes the decision for one time step.
 
 | limit | meaning |
 |---|---|
@@ -150,6 +150,7 @@ one pass through the pipeline.
 | `registers` | registers that may be updated together |
 | `depth` | operations chained inside one register update |
 | `memory` | registers in the whole program |
+| `pace` | stages that take as long as one time step (one packet time) |
 
 A register lives in one stage and is read and written there, once per step. This rule shapes
 the programs most. The crossbar reads `cfg` to know which queues to compare, and the comparison
@@ -185,10 +186,32 @@ in the source can use four reads on the hardware. With `reads = 2` such a progra
 **Reading one length by address.** A bit that is ready early can choose which length a port
 reads. A scheduler with one read per step can use this to alternate between its queues.
 
+**Delay.** A new pass starts in every time step. With `pace = 3`, a six-stage program needs two
+steps for a pass, so its decision is carried out one step after it looked at the queues. The
+number of stages of each candidate sets its own delay. Because every register is in one stage, a
+pass always sees the register updates of the passes before it, and the delay changes only when
+packets are sent. certsyn models it exactly by keeping the decisions on their way in one-bit
+registers:
+
+```c
+// sending: the decision made 1 step ago
+if (go1_1 == 1) { move-p(v00, out0, 1); }
+// ...
+
+// decisions on their way
+go1_1 = s6_1 ? 1 : 0;
+```
+
+A late program may count a packet that an earlier decision is about to send. The grammar
+therefore also offers `m1 < k && m2 < k`, which compares each queue of the connection in use with
+a constant above zero. The lower bound of section 6 can be computed for a delay too. It then
+holds for every program that acts at least that late.
+
 **Checking the result.** `check` tests the finished layout against the limits, and uses
 only the stage of each value and what it is computed from. The staged program is then written as
 a Buffy method and compiled. Its chain must have the same states, probabilities and rewards as
-the chain of the program before the rewriting. The proved costs are those of the staged program.
+the chain of the program before the rewriting. The delay is added after this comparison, and the
+proved costs are those of the staged program with its delay.
 
 **In the search.** A candidate that does not fit is dropped before it is compiled, which takes a
 few milliseconds. A choice in the grammar can also fill several gaps at once, so the search
@@ -289,6 +312,28 @@ most four chained operations
 - From six stages on, the layout computes the decision for both connections.
 - The search found nothing better with a fifth stage, or with two reads instead of none.
 
+**Crossbar with delay.** These pipelines have eight stages and four reads, and differ in how many
+stages take one packet time.
+
+| stages per packet time | synthesised condition for changing | stages used | delay | proved loss |
+|---|---|---|---|---|
+| 8 | `((mineq < 1) && (other > 1)) \|\| (mine + 3 < other)` | 8 | 0 | 2.475% |
+| 6 | `(mineq < 1) && (otherq > 0)` | 6 | 0 | 2.650% |
+| 4 | `mineq < 1` | 4 | 0 | 2.801% |
+| 3 | `(mine < other) && (reg >= 2)` | 6 | 1 step | 3.795% |
+| 2 | `(mine < other) && (reg >= 2)` | 6 | 2 steps | 4.457% |
+
+- The best program is not always the longest one that fits. The eight-stage condition loses
+  4.179% when it acts one step late, more than the four-stage condition loses without a delay.
+- Every program that acts at least one step late loses at least 3.038%. With four or six stages
+  per packet time, a program that needs more than one packet time therefore cannot beat the
+  chosen one, whatever its condition is.
+- With three stages per packet time, only the timer (5.923%) acts without a delay. The search
+  accepts one step of delay and picks another kind of condition. After a change it sends for at
+  least one step, and then changes as soon as the other connection has more packets.
+- The last two programs are within 1.25 and 1.22 times the lower bounds for their delays, 3.038%
+  and 3.677%.
+
 **Scheduler with one read per step.** The best condition in the results above compares both
 queues. Here the hardware reads one length per step
 ([`results/sched_port_sketch.json`](../../experiments/certsyn/results/sched_port_sketch.json)).
@@ -326,8 +371,11 @@ the specification. The search picks the shape, the constants and the probabiliti
   tried, and check that a grammar cannot name a quantity the hardware does not offer.
 - The pipeline tests ([`tests/test_pipeline.py`](../../tests/test_pipeline.py)) move single
   values of a correct layout to a stage that is too early and require `check` to object each
-  time. They also compile 15 programs with up to three layouts each and compare the chains, and
-  compare a one-read scheduler with a second hand-written simulator.
+  time. They compile 15 programs with up to three layouts each and compare the chains. They also
+  compare two crossbar programs, one and three steps late, with the simulator, and a one-read
+  scheduler with a second hand-written simulator.
+- The simulator gives 3.792% for the finished program that acts one step late, with a standard
+  error of 0.012 points over six runs of 250,000 steps. The proved loss is 3.795%.
 
 ## 10. Limits
 
@@ -335,10 +383,10 @@ the specification. The search picks the shape, the constants and the probabiliti
   statements. Loops, new registers and new outputs have to be in the sketch.
 - Every candidate's chain is listed state by state, so the search covers sketches with up to
   some thousands of states.
-- One step is one pass through the pipeline. The delay between reading a queue length and acting
-  on it is not modelled, and neither are packets that pass through twice.
+- The delay is a whole number of time steps, and counts from the start of the pass. Packets that
+  pass through the pipeline twice are not modelled.
 - The layout pass is greedy and does not rearrange arithmetic, so it can reject a program that
-  would fit. Only one-bit registers are handled by computing both cases. Arrays and queue
+  would fit, or give a program more stages and a longer delay than it needs. Only one-bit registers are handled by computing both cases. Arrays and queue
   filters are not supported.
 - `registers = 2` and `depth = 4` stand in for Domino's largest register unit. They do not
   reproduce its circuit.
