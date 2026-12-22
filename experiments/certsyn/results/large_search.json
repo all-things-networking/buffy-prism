@@ -1,0 +1,840 @@
+{
+ "6": {
+  "flags": {
+   "bound": 0.08984772387385147,
+   "rule": 0.10991860781886345,
+   "scored": 284440,
+   "evaluated": 36,
+   "seconds": 1.0,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 25042,
+     "best": 0.10375767662715508,
+     "seconds": 0.2
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 111508,
+     "best": 0.10375767662715508,
+     "seconds": 0.5
+    },
+    {
+     "round": 3,
+     "evaluated": 27,
+     "scored": 197974,
+     "best": 0.10375767662715508,
+     "seconds": 0.7
+    },
+    {
+     "round": 4,
+     "evaluated": 36,
+     "scored": 284440,
+     "best": 0.10375767662715508,
+     "seconds": 1.0
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q + own1q < 1",
+     "proved": 0.10992405128374944
+    },
+    "2": {
+     "code": "(own0q + own1q < 1) && (oth0q + oth1q >= 1)",
+     "proved": 0.10990673012807231
+    },
+    "3": {
+     "code": "((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)",
+     "proved": 0.10394704217056419
+    },
+    "4": {
+     "code": "(((oth0q + oth1q >= 2) && (cfg >= 1)) || (own1q < 1)) && (own0q < 1)",
+     "proved": 0.10375767662715508
+    }
+   },
+   "finished": {
+    "states": 3129,
+    "grid": 0.10375430903476052,
+    "chain": 0.10375430903437581,
+    "seconds": 0.6
+   }
+  },
+  "levels": {
+   "bound": 0.08984772387385147,
+   "rule": 0.10991860781886345,
+   "scored": 4923528,
+   "evaluated": 39,
+   "seconds": 2.0,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 444642,
+     "best": 0.09380049697179577,
+     "seconds": 0.3
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 1937604,
+     "best": 0.09380049697179577,
+     "seconds": 0.9
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 3430566,
+     "best": 0.09380049697179577,
+     "seconds": 1.5
+    },
+    {
+     "round": 4,
+     "evaluated": 39,
+     "scored": 4923528,
+     "best": 0.09380049697179577,
+     "seconds": 2.0
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q + own1q < 1",
+     "proved": 0.10992405128374944
+    },
+    "2": {
+     "code": "(own0q < 1) && (own1 < 3)",
+     "proved": 0.10040511649931574
+    },
+    "3": {
+     "code": "((own0q < 1) || (oth1 + 2 * cfg >= 7)) && (own1 < 2)",
+     "proved": 0.0960795224835391
+    },
+    "4": {
+     "code": "((own0q < 1) && (own1 < 2)) || ((own0q + own1q < 2) && (oth1 + 2 * cfg >= 7))",
+     "proved": 0.09380049697179577
+    }
+   },
+   "finished": {
+    "states": 3252,
+    "grid": 0.09379654611387107,
+    "chain": 0.09379653464196944,
+    "seconds": 0.4
+   }
+  },
+  "sums": {
+   "bound": 0.08984772387385147,
+   "rule": 0.10991860781886345,
+   "scored": 24076808,
+   "evaluated": 102,
+   "seconds": 8.5,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 554220,
+     "best": 0.09200018416573595,
+     "seconds": 0.4
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 2700670,
+     "best": 0.09200018416573595,
+     "seconds": 1.1
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 4840044,
+     "best": 0.09200018416573595,
+     "seconds": 2.0
+    },
+    {
+     "round": 4,
+     "evaluated": 39,
+     "scored": 6947908,
+     "best": 0.09200018416573595,
+     "seconds": 2.9
+    },
+    {
+     "round": 5,
+     "evaluated": 49,
+     "scored": 9086306,
+     "best": 0.09200018416573595,
+     "seconds": 3.7
+    },
+    {
+     "round": 6,
+     "evaluated": 59,
+     "scored": 11221776,
+     "best": 0.09200018416573595,
+     "seconds": 4.4
+    },
+    {
+     "round": 7,
+     "evaluated": 71,
+     "scored": 13360418,
+     "best": 0.09200018416573595,
+     "seconds": 5.5
+    },
+    {
+     "round": 8,
+     "evaluated": 82,
+     "scored": 15506380,
+     "best": 0.09200018416573595,
+     "seconds": 6.3
+    },
+    {
+     "round": 9,
+     "evaluated": 89,
+     "scored": 17648682,
+     "best": 0.09200018416573595,
+     "seconds": 6.9
+    },
+    {
+     "round": 10,
+     "evaluated": 94,
+     "scored": 19788544,
+     "best": 0.09200018416573595,
+     "seconds": 7.5
+    },
+    {
+     "round": 11,
+     "evaluated": 99,
+     "scored": 21930358,
+     "best": 0.09200018416573595,
+     "seconds": 8.1
+    },
+    {
+     "round": 12,
+     "evaluated": 102,
+     "scored": 24076808,
+     "best": 0.09200018416573595,
+     "seconds": 8.5
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "mine < 2",
+     "proved": 0.09885379153916356
+    },
+    "2": {
+     "code": "(mine + 7 < other) || (mine < 2)",
+     "proved": 0.09559782115140797
+    },
+    "3": {
+     "code": "((own1 < 2) && (own0q < 1)) || (mine + 7 < other)",
+     "proved": 0.09356515543994559
+    },
+    "4": {
+     "code": "((mine + 6 < other) || (own0q < 1)) && ((oth1 + 2 * cfg >= 7) || (mine < 2))",
+     "proved": 0.09200018416573595
+    }
+   },
+   "finished": {
+    "states": 4188,
+    "grid": 0.09199534695861111,
+    "chain": 0.0919953450420523,
+    "seconds": 0.6
+   }
+  }
+ },
+ "8": {
+  "flags": {
+   "bound": 0.05243116402716045,
+   "rule": 0.07312058006435515,
+   "scored": 284680,
+   "evaluated": 35,
+   "seconds": 2.3,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 25282,
+     "best": 0.06795596906525793,
+     "seconds": 0.5
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 111748,
+     "best": 0.06466340495981288,
+     "seconds": 1.4
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 198214,
+     "best": 0.06466340495981288,
+     "seconds": 2.0
+    },
+    {
+     "round": 4,
+     "evaluated": 35,
+     "scored": 284680,
+     "best": 0.06466340495981288,
+     "seconds": 2.3
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q < 1",
+     "proved": 0.07078192461060728
+    },
+    "2": {
+     "code": "(own0q < 1) && (oth0q + oth1q >= 2)",
+     "proved": 0.06880245443850615
+    },
+    "3": {
+     "code": "((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)",
+     "proved": 0.06466692880917732
+    },
+    "4": {
+     "code": "(((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)) && (oth0q + oth1q >= 1)",
+     "proved": 0.06466340495981288
+    }
+   },
+   "finished": {
+    "states": 9440,
+    "grid": 0.06465896051908095,
+    "chain": 0.06465896048823683,
+    "seconds": 1.1
+   }
+  },
+  "levels": {
+   "bound": 0.05243116402716045,
+   "rule": 0.07312058006435515,
+   "scored": 5440128,
+   "evaluated": 37,
+   "seconds": 5.6,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 481394,
+     "best": 0.05678270492385363,
+     "seconds": 0.8
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 2137956,
+     "best": 0.056431400951650626,
+     "seconds": 2.4
+    },
+    {
+     "round": 3,
+     "evaluated": 27,
+     "scored": 3789042,
+     "best": 0.056431400951650626,
+     "seconds": 3.9
+    },
+    {
+     "round": 4,
+     "evaluated": 37,
+     "scored": 5440128,
+     "best": 0.056431400951650626,
+     "seconds": 5.6
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q < 1",
+     "proved": 0.07078192461060728
+    },
+    "2": {
+     "code": "(own0q < 1) && (own1 < 4)",
+     "proved": 0.061280236307310894
+    },
+    "3": {
+     "code": "((own0q < 1) && (own1 < 3)) || (oth1 + 2 * cfg >= 9)",
+     "proved": 0.056949040341953076
+    },
+    "4": {
+     "code": "(((oth0 >= 6) && (oth1 + 2 * cfg >= 7)) || (own0q < 1)) && (own1 < 3)",
+     "proved": 0.056431400951650626
+    }
+   },
+   "finished": {
+    "states": 11572,
+    "grid": 0.05642755478826754,
+    "chain": 0.05642755110080382,
+    "seconds": 1.2
+   }
+  },
+  "sums": {
+   "bound": 0.05243116402716045,
+   "rule": 0.07312058006435515,
+   "scored": 8229474,
+   "evaluated": 36,
+   "seconds": 6.3,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 691142,
+     "best": 0.0549100642264859,
+     "seconds": 0.9
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 3303646,
+     "best": 0.0545014089093083,
+     "seconds": 2.8
+    },
+    {
+     "round": 3,
+     "evaluated": 27,
+     "scored": 5786800,
+     "best": 0.0545014089093083,
+     "seconds": 4.7
+    },
+    {
+     "round": 4,
+     "evaluated": 36,
+     "scored": 8229474,
+     "best": 0.0545014089093083,
+     "seconds": 6.2
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "mine < 2",
+     "proved": 0.06155808580184952
+    },
+    "2": {
+     "code": "(mine + 10 < other) || (mine < 2)",
+     "proved": 0.05746497606894686
+    },
+    "3": {
+     "code": "((max(own0, own1) + 1 < max(oth0, oth1)) && (own0q < 1)) || (mine + 10 < other)",
+     "proved": 0.05459592633550748
+    },
+    "4": {
+     "code": "(((own0q < 1) && (mine < 3)) || (mine + 9 < other)) && (own0q + own1q < 2)",
+     "proved": 0.0545014089093083
+    }
+   },
+   "finished": {
+    "states": 11542,
+    "grid": 0.05449912740911391,
+    "chain": 0.05449912679566438,
+    "seconds": 1.6
+   }
+  }
+ },
+ "12": {
+  "flags": {
+   "bound": 0.019299125224803076,
+   "rule": 0.035185164900706285,
+   "scored": 283380,
+   "evaluated": 36,
+   "seconds": 13.7,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 25142,
+     "best": 0.031724673402406485,
+     "seconds": 3.8
+    },
+    {
+     "round": 2,
+     "evaluated": 15,
+     "scored": 111528,
+     "best": 0.027054795765359938,
+     "seconds": 7.4
+    },
+    {
+     "round": 3,
+     "evaluated": 27,
+     "scored": 197914,
+     "best": 0.027054795765359938,
+     "seconds": 10.6
+    },
+    {
+     "round": 4,
+     "evaluated": 36,
+     "scored": 283380,
+     "best": 0.027054795765359938,
+     "seconds": 13.7
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q < 1",
+     "proved": 0.030019218761222006
+    },
+    "2": {
+     "code": "(own0q < 1) && (oth0q >= 1)",
+     "proved": 0.028734348181389775
+    },
+    "3": {
+     "code": "((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)",
+     "proved": 0.0270554841608772
+    },
+    "4": {
+     "code": "((own0q + own1q < 1) && (oth0q + oth1q >= 1)) || ((own0q < 1) && (oth0q + oth1q >= 2))",
+     "proved": 0.027054795765359938
+    }
+   },
+   "finished": {
+    "states": 41346,
+    "grid": 0.02705248342985511,
+    "chain": 0.0270524833770366,
+    "seconds": 7.2
+   }
+  },
+  "levels": {
+   "bound": 0.019299125224803076,
+   "rule": 0.035185164900706285,
+   "scored": 8579034,
+   "evaluated": 47,
+   "seconds": 42.9,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 557970,
+     "best": 0.022891243459073705,
+     "seconds": 6.5
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 2563236,
+     "best": 0.021724215536011216,
+     "seconds": 15.2
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 4568502,
+     "best": 0.021724215536011216,
+     "seconds": 26.5
+    },
+    {
+     "round": 4,
+     "evaluated": 39,
+     "scored": 6573768,
+     "best": 0.021724215536011216,
+     "seconds": 34.8
+    },
+    {
+     "round": 5,
+     "evaluated": 47,
+     "scored": 8579034,
+     "best": 0.021724215536011216,
+     "seconds": 42.9
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q < 1",
+     "proved": 0.030019218761222006
+    },
+    "2": {
+     "code": "(own0q < 1) && (own1 < 5)",
+     "proved": 0.02488079565224375
+    },
+    "3": {
+     "code": "((oth1 + 2 * cfg >= 12) || (own0q < 1)) && (own1 < 5)",
+     "proved": 0.02218465229421297
+    },
+    "4": {
+     "code": "(((oth0 + 2 * cfg >= 12) || (own0q < 1)) && (own0 < 4)) && (own1 < 5)",
+     "proved": 0.021724215536011216
+    }
+   },
+   "finished": {
+    "states": 51639,
+    "grid": 0.02172283735122102,
+    "chain": 0.021722836669516146,
+    "seconds": 9.3
+   }
+  },
+  "sums": {
+   "bound": 0.019299125224803076,
+   "rule": 0.035185164900706285,
+   "scored": 25767608,
+   "evaluated": 63,
+   "seconds": 129.7,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 863982,
+     "best": 0.021132252972324225,
+     "seconds": 9.1
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 4364792,
+     "best": 0.020671217352804926,
+     "seconds": 27.6
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 7933058,
+     "best": 0.020671217352804926,
+     "seconds": 50.4
+    },
+    {
+     "round": 4,
+     "evaluated": 40,
+     "scored": 11499968,
+     "best": 0.020665881535211036,
+     "seconds": 75.1
+    },
+    {
+     "round": 5,
+     "evaluated": 47,
+     "scored": 15066878,
+     "best": 0.02052941387862337,
+     "seconds": 94.2
+    },
+    {
+     "round": 6,
+     "evaluated": 55,
+     "scored": 18633788,
+     "best": 0.02052941387862337,
+     "seconds": 108.0
+    },
+    {
+     "round": 7,
+     "evaluated": 60,
+     "scored": 22200698,
+     "best": 0.02052941387862337,
+     "seconds": 118.9
+    },
+    {
+     "round": 8,
+     "evaluated": 63,
+     "scored": 25767608,
+     "best": 0.02052941387862337,
+     "seconds": 129.7
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "max(own0, own1) + 6 < max(oth0, oth1)",
+     "proved": 0.0265530566677964
+    },
+    "2": {
+     "code": "(mine + 15 < other) || (mine < 2)",
+     "proved": 0.02368549558611451
+    },
+    "3": {
+     "code": "((own0q < 1) || (mine + 15 < other)) && (max(own0, own1) + 1 < max(oth0, oth1))",
+     "proved": 0.0208345540466347
+    },
+    "4": {
+     "code": "(((oth0 + 2 * cfg >= 13) || (own0q < 1)) && (mine < 6)) || (mine + 15 < other)",
+     "proved": 0.02052941387862337
+    }
+   },
+   "finished": {
+    "states": 52593,
+    "grid": 0.02052801139256618,
+    "chain": 0.0205280108037582,
+    "seconds": 8.6
+   }
+  }
+ },
+ "16": {
+  "flags": {
+   "bound": 0.007084962073339658,
+   "rule": 0.017742951168117336,
+   "scored": 191394,
+   "evaluated": 25,
+   "seconds": 65.2,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 24142,
+     "best": 0.011824799625818724,
+     "seconds": 20.5
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 107768,
+     "best": 0.011824799625818724,
+     "seconds": 49.6
+    },
+    {
+     "round": 3,
+     "evaluated": 25,
+     "scored": 191394,
+     "best": 0.011824799625818724,
+     "seconds": 65.2
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q < 1",
+     "proved": 0.013420623152994568
+    },
+    "2": {
+     "code": "(own0q < 1) && (oth0q + oth1q >= 2)",
+     "proved": 0.012658218373209101
+    },
+    "3": {
+     "code": "((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)",
+     "proved": 0.011824799625818724
+    },
+    "4": {
+     "code": "((own0q < 1) && (own1q < 1)) || ((own0q < 1) && (oth0q + oth1q >= 2))",
+     "proved": 0.011824799625818724
+    }
+   },
+   "finished": {
+    "states": 121590,
+    "grid": 0.011823892634327947,
+    "chain": 0.011823892282078674,
+    "seconds": 25.7
+   }
+  },
+  "levels": {
+   "bound": 0.007084962073339658,
+   "rule": 0.017742951168117336,
+   "scored": 10117719,
+   "evaluated": 49,
+   "seconds": 408.2,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 636059,
+     "best": 0.008381887792828042,
+     "seconds": 34.2
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 3006474,
+     "best": 0.008381887792828042,
+     "seconds": 73.4
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 5376889,
+     "best": 0.008297608594682572,
+     "seconds": 136.1
+    },
+    {
+     "round": 4,
+     "evaluated": 39,
+     "scored": 7747304,
+     "best": 0.008297608594682572,
+     "seconds": 373.5
+    },
+    {
+     "round": 5,
+     "evaluated": 49,
+     "scored": 10117719,
+     "best": 0.008297608594682572,
+     "seconds": 408.2
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "own0q < 1",
+     "proved": 0.013420623152994568
+    },
+    "2": {
+     "code": "(own0q < 1) && (own1 < 7)",
+     "proved": 0.0107762225506356
+    },
+    "3": {
+     "code": "((oth1 + 2 * cfg >= 16) || (own0q < 1)) && (own1 < 8)",
+     "proved": 0.009392078912029339
+    },
+    "4": {
+     "code": "(((own0 < 7) && (oth0 + 2 * cfg >= 16)) || (own0q < 1)) && (own1 < 8)",
+     "proved": 0.008297608594682572
+    }
+   },
+   "finished": {
+    "states": 155751,
+    "grid": 0.008297012111508982,
+    "chain": 0.008297011945947275,
+    "seconds": 29.6
+   }
+  },
+  "sums": {
+   "bound": 0.007084962073339658,
+   "rule": 0.017742951168117336,
+   "scored": 19000235,
+   "evaluated": 48,
+   "seconds": 397.5,
+   "trace": [
+    {
+     "round": 1,
+     "evaluated": 4,
+     "scored": 1061855,
+     "best": 0.008430459913055691,
+     "seconds": 36.7
+    },
+    {
+     "round": 2,
+     "evaluated": 16,
+     "scored": 5546450,
+     "best": 0.007677050708336239,
+     "seconds": 124.7
+    },
+    {
+     "round": 3,
+     "evaluated": 28,
+     "scored": 10031045,
+     "best": 0.007677050708336239,
+     "seconds": 214.7
+    },
+    {
+     "round": 4,
+     "evaluated": 39,
+     "scored": 14515640,
+     "best": 0.007677050708336239,
+     "seconds": 318.2
+    },
+    {
+     "round": 5,
+     "evaluated": 48,
+     "scored": 19000235,
+     "best": 0.007677050708336239,
+     "seconds": 397.5
+    }
+   ],
+   "by_size": {
+    "1": {
+     "code": "max(own0, own1) + 9 < max(oth0, oth1)",
+     "proved": 0.012088668114724603
+    },
+    "2": {
+     "code": "(own0q < 1) || (max(own0, own1) + 10 < max(oth0, oth1))",
+     "proved": 0.010618220627917865
+    },
+    "3": {
+     "code": "((own0q < 1) || (oth0 + 2 * cfg >= 16)) && (max(own0, own1) < 7)",
+     "proved": 0.00824957668177835
+    },
+    "4": {
+     "code": "(((oth0 + 2 * cfg >= 16) || (own0q < 1)) || (oth1 + 2 * cfg >= 16)) && (max(own0, own1) < 7)",
+     "proved": 0.007677050708336239
+    }
+   },
+   "finished": {
+    "states": 155044,
+    "grid": 0.007676508378832675,
+    "chain": 0.00767650823020633,
+    "seconds": 29.5
+   }
+  }
+ }
+}

@@ -1,0 +1,117 @@
+// Written by certsyn from xbar_large_sketch.buffy for queues of 6 packets and the hardware "pace3"
+// of xbar_large_sketch.toml. Its decisions come 2 steps after it saw the queues.
+
+const B = 6;       // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 6;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..1> wait = 0;
+    local int s1_1;
+    local int s1_2;
+    local int s1_3;
+    local int s1_4;
+    local int s2_1;
+    local int s2_2;
+    local bool old_cfg;
+    local bool old_wait;
+    local int s3_1;
+    local bool s3_2;
+    local bool s3_3;
+    local int s3_4;
+    local int s3_5;
+    local int s3_6;
+    local bool s3_7;
+    local bool s3_8;
+    local int s3_9;
+    local int s3_10;
+    local int s3_11;
+    local bool s3_12;
+    local bool s3_13;
+    local bool s3_14;
+    local bool s3_15;
+    local int s3_16;
+    local bool s3_17;
+    local int s3_18;
+    local bool s4_1;
+    local bool s5_1;
+    local bool s5_2;
+    global int<0..1> go1_1 = 0;
+    global int<0..1> go1_2 = 0;
+    global int<0..1> go2_1 = 0;
+    global int<0..1> go2_2 = 0;
+
+    // stage 1
+    // queue lengths
+    s1_1 = backlog-p(v11);
+    s1_2 = backlog-p(v10);
+    s1_3 = backlog-p(v01);
+    s1_4 = backlog-p(v00);
+
+    // stage 2
+    s2_1 = s1_3 + s1_2;
+    s2_2 = s1_4 + s1_1;
+
+    // stage 3
+    // update of cfg, wait
+    old_cfg = cfg == 1;
+    old_wait = wait == 1;
+    s3_1 = old_cfg ? s1_1 : s1_2;
+    s3_2 = s3_1 >= 3;
+    s3_3 = old_cfg && s3_2;
+    s3_4 = old_cfg ? s1_3 : s1_4;
+    s3_5 = old_cfg ? s1_2 : s1_1;
+    s3_6 = max(s3_4, s3_5);
+    s3_7 = s3_6 < 3;
+    s3_8 = s3_3 || s3_7;
+    s3_9 = old_cfg ? s2_1 : s2_2;
+    s3_10 = s3_9 + 1;
+    s3_11 = old_cfg ? s2_2 : s2_1;
+    s3_12 = s3_10 < s3_11;
+    s3_13 = s3_8 && s3_12;
+    s3_14 = s3_13 ? !old_cfg : old_cfg;
+    s3_15 = old_wait ? old_cfg : s3_14;
+    s3_16 = (old_wait ? 1 : 0) - 1;
+    s3_17 = old_wait || s3_13;
+    s3_18 = old_wait ? s3_16 : (s3_17 ? 1 : 0);
+    cfg = s3_15 ? 1 : 0;
+    wait = s3_18;
+
+    // stage 4
+    s4_1 = !old_wait && !s3_13;
+
+    // stage 5
+    s5_1 = !old_cfg && s4_1;
+    s5_2 = old_cfg && s4_1;
+
+    // sending: the decision made 2 steps ago
+    if (go1_2 == 1) { move-p(v00, out0, 1); }
+    if (go1_2 == 1) { move-p(v11, out1, 1); }
+    if (go2_2 == 1) { move-p(v01, out1, 1); }
+    if (go2_2 == 1) { move-p(v10, out0, 1); }
+
+    // decisions on their way
+    go1_2 = go1_1;
+    go1_1 = s5_1 ? 1 : 0;
+    go2_2 = go2_1;
+    go2_1 = s5_2 ? 1 : 0;
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.7, 2: 0.3};
+    traffic xbar.v11 ~ bernoulli(0.5);
+    traffic xbar.v01 ~ bernoulli(0.28);
+    traffic xbar.v10 ~ {0: 0.9, 2: 0.1};
+}
+
+reward d00: drops-p(xbar.v00);
+reward d11: drops-p(xbar.v11);
+reward d01: drops-p(xbar.v01);
+reward d10: drops-p(xbar.v10);
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

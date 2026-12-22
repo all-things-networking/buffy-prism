@@ -47,16 +47,17 @@ def best_rule(p: Ports, threads: int):
     every = rules(p.M)
     with ThreadPoolExecutor(threads) as pool:
         for runs, steps, keep in ((800, 6000, 5), (2000, 20_000, 1)):
-            got = list(pool.map(lambda z: (p.simulate(p.rule(z[1]), runs, steps, seed=1)[0], z[0]),
+            got = list(pool.map(lambda z: (p.simulate(p.rule(z[1]), runs, steps, seed=1)[0][0],
+                                          z[0]),
                                 every.items()))
             every = {name: every[name] for _, name in sorted(got)[:keep]}
     return next(iter(every.items()))
 
 
 def on_chain(p: Ports, code: str, proofs: dict) -> dict:
-    """Both proofs on the chain Buffy builds. The chain makes one of the switch's events per
-    step, so its loss per step is the loss per unit of time divided by `clock`. The same F proves
-    it. The reward of a state is the chance that the coming step loses a packet."""
+    """Both proofs on the chain Buffy builds, with the same F. The chain makes one of the
+    switch's events per step, and the reward of a state is the chance that the coming step loses
+    a packet. `scale` turns losses per step into fractions of the packets offered."""
     text = set_constants(MODEL.read_text(), {"N": p.N, "M": p.M})
     text = text.replace("backlog-p(q[k]) < ALPHA * (M - s)",
                         re.sub(r"\bown\b", "backlog-p(q[k])", code))
@@ -65,7 +66,8 @@ def on_chain(p: Ports, code: str, proofs: dict) -> dict:
     k = build(path)
     P = np.stack([k.var(f"sw_on_{i}") for i in range(p.N)], axis=1).astype(int)
     X = np.stack([k.var(f"sw_q_{i}") for i in range(p.N)], axis=1).astype(int)
-    lost, clock = k.rewards["lost"], p.N * (max(p.arrive) + p.send + p.down)
+    lost, kind = k.rewards["lost"], p.kinds[0]
+    scale = p.N * (max(kind.arrive) + kind.send + max(kind.up, kind.down)) / p.offered[0]
     F = {n: p.value(v, P, X) for n, v in proofs.items()}
     high = verify(k.P, lost, F["upper"])[0]
     low = -verify(k.P, -lost, -F["lower"])[0]
@@ -73,8 +75,8 @@ def on_chain(p: Ports, code: str, proofs: dict) -> dict:
     while step > 1e-13:
         new = pi @ k.P
         pi, step = new, float(np.abs(new - pi).max())
-    return {"states": k.n, "loss": float(pi @ lost * clock / p.load), "upper": float(high * clock / p.load),
-            "lower": float(low * clock / p.load)}
+    return {"states": k.n, "loss": float(pi @ lost * scale), "upper": float(high * scale),
+            "lower": float(low * scale)}
 
 
 def main():
@@ -89,21 +91,22 @@ def main():
     done = json.loads(out.read_text()) if out.exists() else {}
     for size in a.sizes:
         N, M = map(int, size.split("x"))
-        p, t0 = Ports(N, M), time.time()
+        p, t0 = Ports(N, M, degree=4, rich=True), time.time()
         code, f = (a.rule, rules(M)[a.rule]) if a.rule else best_rule(p, a.threads)
         admit = p.rule(f)
-        loss, error, states = p.simulate(admit, 2000, 20_000, keep=3000)
+        (loss,), (error,), states = p.simulate(admit, 2000, 20_000, keep=3000)
+        load = p.offered[0]
         count = 2 ** N * comb(M + N, N)
         say(f"{N} ports, {M} packets, {count:.3g} states: best rule {code}, simulated loss "
-            f"{loss / p.load:.5f} +- {error / p.load:.5f}  [{time.time() - t0:.0f} s]")
-        row = {"rule": code, "states": count, "simulated": loss / p.load,
-               "error": error / p.load}
+            f"{loss / load:.5f} +- {error / load:.5f}  [{time.time() - t0:.0f} s]")
+        row = {"rule": code, "states": count, "simulated": loss / load,
+               "error": error / load}
         proofs = {}
         for name, rule in (("upper", admit), ("lower", None)):
             t = time.time()
             bound, proofs[name] = p.prove(loss, states, rule, seconds=a.seconds,
                                           threads=a.threads, like=admit, log=say)
-            row[name], row[f"{name} seconds"] = bound / p.load, round(time.time() - t)
+            row[name], row[f"{name} seconds"] = bound / load, round(time.time() - t)
             say(f"  {name}: {row[name]:.5f} = {bound / loss:.3f}x  [{time.time() - t:.0f} s]")
         if N <= 4:
             row["chain"] = on_chain(p, code, proofs)

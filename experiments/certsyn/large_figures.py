@@ -1,0 +1,66 @@
+"""Figures for docs/notes/certsyn-larger-queues.md, from the recorded results.
+
+    python experiments/certsyn/large_figures.py
+"""
+
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from figures import AQUA, BLUE, INK2, ORANGE, plt, save  # noqa: E402
+
+RESULTS = HERE / "results"
+
+
+def crossbar():
+    """Proved loss of the best rule per kind of hardware, as a multiple of the lower bound."""
+    data = json.loads((RESULTS / "large_search.json").read_text())
+    sizes = sorted(map(int, data))
+    fig, ax = plt.subplots(figsize=(6.4, 3.5))
+
+    def line(y, color, name, **style):
+        ax.plot(sizes, y, color=color, marker="o", label=name, clip_on=False, **style)
+        ax.annotate(f"{y[-1]:.2f}", (sizes[-1], y[-1]), xytext=(8, 0),
+                    textcoords="offset points", va="center", color=INK2)
+    line([data[str(M)]["flags"]["rule"] / data[str(M)]["flags"]["bound"] for M in sizes], INK2,
+         "fixed rule: nothing to send", ls=(0, (4, 2)))
+    for name, color, label in (("flags", ORANGE, "searched: empty or not"),
+                               ("levels", AQUA, "searched: single lengths"),
+                               ("sums", BLUE, "searched: lengths, sums, maxima")):
+        line([min(r["proved"] for r in data[str(M)][name]["by_size"].values())
+              / data[str(M)][name]["bound"] for M in sizes], color, label)
+    ax.axhline(1, color=INK2, lw=0.8)
+    ax.text(sizes[0], 0.985, "no program below this line", color=INK2, va="top", fontsize=8.5)
+    ax.set(xlabel="Packets per queue", ylabel="Proved loss / lower bound", xticks=sizes,
+           ylim=(0.85, 2.6))
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    save(fig, "large_crossbar.png")
+
+
+def admission():
+    """Loss of the bursty port, with the other two ports held to 2%."""
+    data = json.loads((RESULTS / "admission.json").read_text())
+    sizes = sorted(map(int, data))
+    ours = [100 * min(t["proved"][0] for h in ("switch", "queues")
+                      for t in data[str(M)][h]["tops"].values()) for M in sizes]
+    known = [data[str(M)]["known"]["Dynamic Thresholds, alpha per port"] for M in sizes]
+    fig, ax = plt.subplots(figsize=(6.4, 3.5))
+    ax.plot([M for M, k in zip(sizes, known) if k], [100 * k["losses"][0] for k in known if k],
+            color=ORANGE, marker="o", label="Dynamic Thresholds, best alpha per port")
+    ax.plot(sizes, ours, color=BLUE, marker="o", label="synthesised rule")
+    ax.plot(sizes, [100 * data[str(M)]["bound"] for M in sizes], color=INK2, lw=1.2,
+            ls=(0, (4, 2)), label="lower bound for every rule")
+    ax.set(xlabel="Buffer size (packets)", ylabel="Loss of the bursty port (%)", xticks=sizes,
+           ylim=(0, 28))
+    ax.legend(loc="upper right")
+    fig.tight_layout()
+    save(fig, "large_admission.png")
+
+
+if __name__ == "__main__":
+    crossbar()
+    admission()

@@ -1,0 +1,74 @@
+// Written by certsyn from xbar_large_sketch.buffy for queues of 8 packets and the hardware "flags"
+// of xbar_large_sketch.toml.
+
+const B = 8;       // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 6;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..D - 1> wait = 0;
+    global int<0..R> reg = 0;
+    local int coin;
+    local int mine;        // packets the connection in use can send
+    local int other;       // packets the other connection could send
+    local int mineq;       // how many of its two queues are non-empty (request bits)
+    local int otherq;
+    local int own0;        // the queues of the connection in use, by input
+    local int own1;
+    local int oth0;        // the queues of the other connection, by input
+    local int oth1;
+    local int own0q;       // 1 if that queue is non-empty (request bits)
+    local int own1q;
+    local int oth0q;
+    local int oth1q;
+    coin ~ bernoulli(ANY);
+    mine = cfg == 0 ? backlog-p(v00) + backlog-p(v11) : backlog-p(v01) + backlog-p(v10);
+    other = cfg == 0 ? backlog-p(v01) + backlog-p(v10) : backlog-p(v00) + backlog-p(v11);
+    mineq = cfg == 0 ? (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0)
+                     : (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0);
+    otherq = cfg == 0 ? (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0)
+                      : (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0);
+    own0 = cfg == 0 ? backlog-p(v00) : backlog-p(v01);
+    own1 = cfg == 0 ? backlog-p(v11) : backlog-p(v10);
+    oth0 = cfg == 0 ? backlog-p(v01) : backlog-p(v00);
+    oth1 = cfg == 0 ? backlog-p(v10) : backlog-p(v11);
+    own0q = own0 > 0 ? 1 : 0;
+    own1q = own1 > 0 ? 1 : 0;
+    oth0q = oth0 > 0 ? 1 : 0;
+    oth1q = oth1 > 0 ? 1 : 0;
+    if (wait > 0) {
+        wait = wait - 1;
+    } else if ((((own0q + own1q < 1) || (oth0q + oth1q >= 2)) && (own0q < 1)) && (oth0q + oth1q >= 1)) {
+        cfg = 1 - cfg;
+        wait = D - 1;
+        reg = 0;
+    } else {
+        if (cfg == 0) {
+            move-p(v00, out0, 1);
+            move-p(v11, out1, 1);
+        } else {
+            move-p(v01, out1, 1);
+            move-p(v10, out0, 1);
+        }
+        
+    }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.7, 2: 0.3};
+    traffic xbar.v11 ~ bernoulli(0.5);
+    traffic xbar.v01 ~ bernoulli(0.28);
+    traffic xbar.v10 ~ {0: 0.9, 2: 0.1};
+}
+
+reward d00: drops-p(xbar.v00);
+reward d11: drops-p(xbar.v11);
+reward d01: drops-p(xbar.v01);
+reward d10: drops-p(xbar.v10);
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

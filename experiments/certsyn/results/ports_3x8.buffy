@@ -1,0 +1,52 @@
+// N equal ports share a buffer of M packets. One event happens per step, at a port chosen
+// uniformly: a packet arrives, a packet is sent, or the port's source turns on or off. Rates per
+// unit of time and port: 0.2 arrivals with the source off, 1.6 with it on, 1 packet sent, 0.03 for
+// turning on and 0.12 for turning off. Their largest sum, 2.72, turns rates into probabilities.
+//
+// An arriving packet enters the buffer if there is room and the admission rule holds. Here the
+// rule is Dynamic Thresholds: a queue may grow while it is shorter than ALPHA times the free space.
+//
+// This is the model of src/certsyn/ports.py. ports_study.py proves bounds for up to 8 ports there,
+// and checks the proofs for few ports on the chain that Buffy builds from this file.
+
+const N = 3;
+const M = 8;
+const ALPHA = 4;
+
+sw(buffer in, buffer[N] q, buffer[N] out, buffer junk) {
+    global int<0..1>[N] on;
+    global int<0..1> lost;
+    local int k;
+    local int e;
+    k ~ uniform(0, N - 1);
+    e ~ {0: 0.07352941176470588,      // a packet arrives                  (0.2 / 2.72)
+         1: 0.5147058823529411,       // a packet arrives if the source is on (1.4 / 2.72)
+         2: 0.36764705882352944,      // a packet is sent                    (1 / 2.72)
+         3: 0.011029411764705883,     // the source turns on or off       (0.03 / 2.72)
+         4: 0.033088235294117654};    // the source turns off if it is on (0.09 / 2.72)
+    lost = 0;
+    if (e == 0 || (e == 1 && on[k] == 1)) {
+        local int s = 0;
+        for (i in 0..N) do { s = s + backlog-p(q[i]); }
+        if (s < M && backlog-p(q[k]) + 2 * s < 19) {
+            move-p(in, q[k], 1);
+        } else {
+            lost = 1;
+        }
+    }
+    move-p(in, junk, 1);              // the packet that was not used in this step
+    if (e == 2) {
+        move-p(q[k], out[k], 1);
+    }
+    if (e == 3 || (e == 4 && on[k] == 1)) {
+        on[k] = 1 - on[k];
+    }
+}
+
+network {
+    capacity sw.in = 1;
+    capacity sw.q = M;                // never binding: the rule keeps the total at most M
+    traffic sw.in ~ {1: 1.0};
+}
+
+reward lost: sw.lost;

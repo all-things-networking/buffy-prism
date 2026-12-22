@@ -22,7 +22,7 @@ from scipy.optimize import linprog
 from certsyn.certify import verify
 from certsyn.guide import _cond, _truth, propose, simplify
 from certsyn.model import build
-from certsyn.shared import PORTS, Shared
+from certsyn.shared import PORTS, Shared, Traffic
 from certsyn.sketch import _python, comparisons, fill, set_constants
 from certsyn.synth import Spec
 
@@ -39,8 +39,8 @@ def say(s=""):
 class Problem:
     """One buffer size: the model, the limits, and the prices of the limits."""
 
-    def __init__(self, spec, M: int):
-        self.model, self.M = Shared(M), M
+    def __init__(self, spec, M: int, traffic: Traffic | None = None):
+        self.model, self.M = Shared(M, traffic), M
         self.rates = self.model.rates
         self.limit = np.array([np.inf, spec.require["loss1"], spec.require["loss2"]])
 

@@ -1,0 +1,46 @@
+// Written by certsyn from admission_sketch.buffy for a buffer of 24 packets and the hardware "queues"
+// of admission_sketch.toml.
+
+const M = 24;       // shared buffer, packets
+const BMAX = 2;     // most arrivals per port per step
+
+sw(buffer[3] in, buffer[3] q, buffer[3] out, buffer[3] junk) {
+    // Last step's rejected packets leave.
+    for (i in 0..3) do {
+        move-p(in[i], junk[i], backlog-p(in[i]) - arrivals-p(in[i]));
+    }
+    // Every port sends one packet.
+    for (i in 0..3) do {
+        move-p(q[i], out[i], 1);
+    }
+    // Admission, packet by packet, ports in order.
+    for (i in 0..3) do {
+        local int k = arrivals-p(in[i]);
+        for (j in 0..BMAX) do {
+            if (j < k) {
+                local int s = backlog-p(q[0]) + backlog-p(q[1]) + backlog-p(q[2]);
+                local int own = backlog-p(q[i]);
+                local int q0 = backlog-p(q[0]);
+                local int q1 = backlog-p(q[1]);
+                local int q2 = backlog-p(q[2]);
+                if (s < M && (i == 0 ? (own < 22) : (i == 1 ? (own + 8 * s < 185) : (own + 2 * s < 50)))) {
+                    move-p(in[i], q[i], 1);
+                }
+            }
+        }
+    }
+}
+
+network {
+    capacity sw.in = 4;    // at most BMAX left over plus BMAX new
+    capacity sw.q = M;     // never binding: admission keeps the total at most M
+    phase on0 = 0 ~ on0 == 1 ? bernoulli(0.9) : bernoulli(0.02);
+    phase on1 = 0 ~ on1 == 1 ? bernoulli(0.8) : bernoulli(0.1);
+    traffic sw.in[0] ~ on0 == 1 ? {2: 1.0} : bernoulli(0.1);
+    traffic sw.in[1] ~ on1 == 1 ? {1: 0.5, 2: 0.5} : bernoulli(0.2);
+    traffic sw.in[2] ~ {0: 0.6, 2: 0.4};
+}
+
+reward lost0: backlog-p(sw.in[0]);
+reward lost1: backlog-p(sw.in[1]);
+reward lost2: backlog-p(sw.in[2]);

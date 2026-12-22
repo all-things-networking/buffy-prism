@@ -1,0 +1,660 @@
+{
+ "4": {
+  "pace2": {
+   "late": {
+    "1": {
+     "code": "own0 < 2",
+     "proved": 0.2270976547998127,
+     "bound": 0.17756968201073195,
+     "stages": 4,
+     "evaluated": 13,
+     "scored": 846280,
+     "seconds": 2.4
+    },
+    "2": {
+     "code": "mine + 0 < other",
+     "proved": 0.21249915722925106,
+     "bound": 0.18930065934603602,
+     "stages": 5,
+     "evaluated": 20,
+     "scored": 3905472,
+     "seconds": 3.8
+    },
+    "3": {
+     "code": "((mine + 3 < other) || (cfg >= 1)) && (mine + -1 < other)",
+     "proved": 0.20052236386312436,
+     "bound": 0.1944429341927625,
+     "stages": 8,
+     "evaluated": 41,
+     "scored": 9339170,
+     "seconds": 5.5
+    }
+   },
+   "best": 3,
+   "finished": {
+    "states": 3859,
+    "grid": 0.20051353704665786,
+    "chain": 0.20051353704629388
+   }
+  },
+  "pace3": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.19743923495969715,
+     "bound": 0.16105618039232789,
+     "stages": 3,
+     "evaluated": 10,
+     "scored": 55164,
+     "seconds": 2.1
+    },
+    "1": {
+     "code": "max(own0, own1) < 2",
+     "proved": 0.18813816259116464,
+     "bound": 0.17756968201073195,
+     "stages": 6,
+     "evaluated": 12,
+     "scored": 2269586,
+     "seconds": 3.0
+    },
+    "2": {
+     "code": "((max(own0, own1) < 3) && (mine + 3 < other)) || ((cfg >= 1) && (mine + 0 < other))",
+     "proved": 0.19314865782566407,
+     "bound": 0.18930065934603602,
+     "stages": 9,
+     "evaluated": 38,
+     "scored": 7494446,
+     "seconds": 4.7
+    }
+   },
+   "best": 1,
+   "finished": {
+    "states": 852,
+    "grid": 0.18812976006314452,
+    "chain": 0.18812975877539995
+   }
+  },
+  "pace4": {
+   "late": {
+    "0": {
+     "code": "((own1q < 1) || (cfg >= 1)) && (own0q < 1)",
+     "proved": 0.1698522013734826,
+     "bound": 0.16105618039232789,
+     "stages": 4,
+     "evaluated": 20,
+     "scored": 1090088,
+     "seconds": 3.3
+    },
+    "1": {
+     "code": "((max(own0, own1) < 2) && (oth0 + 2 * cfg >= 2)) || ((mine + 2 < other) && (cfg >= 1))",
+     "proved": 0.17927842216586737,
+     "bound": 0.17756968201073195,
+     "stages": 8,
+     "evaluated": 34,
+     "scored": 6868398,
+     "seconds": 3.7
+    },
+    "2": {
+     "code": "((cfg >= 1) && (mine + 0 < other)) || ((max(own0, own1) < 3) && (mine + 3 < other))",
+     "proved": 0.19314865782566407,
+     "bound": 0.18930065934603602,
+     "stages": 9,
+     "evaluated": 15,
+     "scored": 7206518,
+     "seconds": 4.4
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 846,
+    "grid": 0.16984497351218703,
+    "chain": 0.1698449714400679
+   }
+  },
+  "pace6": {
+   "late": {
+    "0": {
+     "code": "mine < 2",
+     "proved": 0.1740851770104935,
+     "bound": 0.16105618039232789,
+     "stages": 5,
+     "evaluated": 11,
+     "scored": 2117888,
+     "seconds": 3.6
+    },
+    "1": {
+     "code": "(((mine + 2 < other) && (cfg >= 1)) || (max(own0, own1) < 2)) && (oth0 + 2 * cfg >= 2)",
+     "proved": 0.17927842216586737,
+     "bound": 0.17756968201073195,
+     "stages": 9,
+     "evaluated": 47,
+     "scored": 8863370,
+     "seconds": 6.3
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 1130,
+    "grid": 0.17407843601607803,
+    "chain": 0.17407843397688497
+   }
+  },
+  "pace9": {
+   "late": {
+    "0": {
+     "code": "(((own0q + own1q < 1) || (oth1 + 2 * cfg >= 5)) && (own0q + own1q < 2)) || (mine + 6 < other)",
+     "proved": 0.16338791548222206,
+     "bound": 0.16105618039232789,
+     "stages": 9,
+     "evaluated": 48,
+     "scored": 8727210,
+     "seconds": 6.7
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 1082,
+    "grid": 0.16338205603629652,
+    "chain": 0.163382048022904
+   }
+  }
+ },
+ "6": {
+  "pace2": {
+   "late": {
+    "1": {
+     "code": "own0 < 2",
+     "proved": 0.12712620148550594,
+     "bound": 0.09778176508395194,
+     "stages": 4,
+     "evaluated": 12,
+     "scored": 1648984,
+     "seconds": 5.4
+    },
+    "2": {
+     "code": "max(own0, own1) < 3",
+     "proved": 0.12102756318282522,
+     "bound": 0.10438582464722661,
+     "stages": 6,
+     "evaluated": 14,
+     "scored": 2887424,
+     "seconds": 9.0
+    },
+    "3": {
+     "code": "((max(own0, own1) < 3) || (cfg >= 1)) && (mine + 0 < other)",
+     "proved": 0.11227150685066829,
+     "bound": 0.10858330597746661,
+     "stages": 7,
+     "evaluated": 35,
+     "scored": 9487880,
+     "seconds": 18.4
+    }
+   },
+   "best": 3,
+   "finished": {
+    "states": 17957,
+    "grid": 0.11226691690285842,
+    "chain": 0.11226691513640957
+   }
+  },
+  "pace3": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.11412386314431111,
+     "bound": 0.08984772387385147,
+     "stages": 3,
+     "evaluated": 10,
+     "scored": 55344,
+     "seconds": 5.2
+    },
+    "1": {
+     "code": "(own1 < 3) && (own0 < 2)",
+     "proved": 0.10819433735505246,
+     "bound": 0.09778176508395194,
+     "stages": 6,
+     "evaluated": 17,
+     "scored": 3635500,
+     "seconds": 9.4
+    },
+    "2": {
+     "code": "(((oth1 >= 3) && (cfg >= 1)) || (max(own0, own1) < 3)) && (mine + 1 < other)",
+     "proved": 0.10607798905039449,
+     "bound": 0.10438582464722661,
+     "stages": 8,
+     "evaluated": 47,
+     "scored": 12350226,
+     "seconds": 14.1
+    }
+   },
+   "best": 2,
+   "finished": {
+    "states": 8535,
+    "grid": 0.10607389793347864,
+    "chain": 0.10607389394761829
+   }
+  },
+  "pace4": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.11412386314431111,
+     "bound": 0.08984772387385147,
+     "stages": 3,
+     "evaluated": 10,
+     "scored": 1235324,
+     "seconds": 3.7
+    },
+    "1": {
+     "code": "((max(own0, own1) < 2) && (other > 2)) || ((mine + 4 < other) && (cfg >= 1))",
+     "proved": 0.09909244974782076,
+     "bound": 0.09778176508395194,
+     "stages": 8,
+     "evaluated": 55,
+     "scored": 19360304,
+     "seconds": 16.2
+    },
+    "2": {
+     "code": "((mine + 1 < other) && (max(own0, own1) < 3)) || ((mine + 2 < other) && (cfg >= 1))",
+     "proved": 0.10609439620804269,
+     "bound": 0.10438582464722661,
+     "stages": 9,
+     "evaluated": 14,
+     "scored": 9026720,
+     "seconds": 9.0
+    }
+   },
+   "best": 1,
+   "finished": {
+    "states": 3684,
+    "grid": 0.09908870387015652,
+    "chain": 0.09908870215737364
+   }
+  },
+  "pace6": {
+   "late": {
+    "0": {
+     "code": "mine < 2",
+     "proved": 0.09885379153916356,
+     "bound": 0.08984772387385147,
+     "stages": 5,
+     "evaluated": 12,
+     "scored": 2770032,
+     "seconds": 4.8
+    },
+    "1": {
+     "code": "(((mine + 4 < other) && (cfg >= 1)) || (max(own0, own1) < 2)) || (mine + 8 < other)",
+     "proved": 0.09902843531058914,
+     "bound": 0.09778176508395194,
+     "stages": 9,
+     "evaluated": 38,
+     "scored": 9310736,
+     "seconds": 10.0
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 4082,
+    "grid": 0.09884881731696771,
+    "chain": 0.09884881418046686
+   }
+  },
+  "pace9": {
+   "late": {
+    "0": {
+     "code": "((mine + 6 < other) || (own0q < 1)) && ((oth1 + 2 * cfg >= 7) || (mine < 2))",
+     "proved": 0.09200018416573595,
+     "bound": 0.08984772387385147,
+     "stages": 9,
+     "evaluated": 113,
+     "scored": 29285664,
+     "seconds": 25.7
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 4188,
+    "grid": 0.09199534695861111,
+    "chain": 0.0919953450420523
+   }
+  }
+ },
+ "8": {
+  "pace2": {
+   "late": {
+    "1": {
+     "code": "own0 < 2",
+     "proved": 0.07731383814675674,
+     "bound": 0.05724476291091887,
+     "stages": 4,
+     "evaluated": 9,
+     "scored": 1317084,
+     "seconds": 10.6
+    },
+    "2": {
+     "code": "max(own0, own1) < 3",
+     "proved": 0.07208173309255424,
+     "bound": 0.0613158665299775,
+     "stages": 6,
+     "evaluated": 11,
+     "scored": 2545320,
+     "seconds": 7.3
+    },
+    "3": {
+     "code": "(((max(oth0, oth1) >= 5) && (cfg >= 1)) || (max(own0, own1) < 4)) && (mine + 1 < other)",
+     "proved": 0.06633093679846204,
+     "bound": 0.06429679217963426,
+     "stages": 8,
+     "evaluated": 40,
+     "scored": 15136590,
+     "seconds": 49.6
+    }
+   },
+   "best": 3,
+   "finished": {
+    "states": 38248,
+    "grid": 0.06632758809850677,
+    "chain": 0.06632758378535769
+   }
+  },
+  "pace3": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.07078192461060728,
+     "bound": 0.05243116402716045,
+     "stages": 3,
+     "evaluated": 9,
+     "scored": 55164,
+     "seconds": 5.7
+    },
+    "1": {
+     "code": "(own1 < 4) && (own0 < 2)",
+     "proved": 0.06556112034902588,
+     "bound": 0.05724476291091887,
+     "stages": 6,
+     "evaluated": 12,
+     "scored": 3293840,
+     "seconds": 11.3
+    },
+    "2": {
+     "code": "(((mine + 4 < other) && (cfg >= 1)) || (max(own0, own1) < 3)) && (mine + 1 < other)",
+     "proved": 0.06282318421225637,
+     "bound": 0.0613158665299775,
+     "stages": 9,
+     "evaluated": 71,
+     "scored": 22243874,
+     "seconds": 86.8
+    }
+   },
+   "best": 2,
+   "finished": {
+    "states": 18719,
+    "grid": 0.06282065433211445,
+    "chain": 0.06282065162774446
+   }
+  },
+  "pace4": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.07078192461060728,
+     "bound": 0.05243116402716045,
+     "stages": 3,
+     "evaluated": 9,
+     "scored": 1312692,
+     "seconds": 6.1
+    },
+    "1": {
+     "code": "((mine + 6 < other) && (cfg >= 1)) || ((own1 < 3) && (own0 < 2))",
+     "proved": 0.058982834070298404,
+     "bound": 0.05724476291091887,
+     "stages": 8,
+     "evaluated": 29,
+     "scored": 11591696,
+     "seconds": 27.1
+    },
+    "2": {
+     "code": "(((mine + 4 < other) && (cfg >= 1)) || (max(own0, own1) < 3)) && (mine + 1 < other)",
+     "proved": 0.06282318421225637,
+     "bound": 0.0613158665299775,
+     "stages": 9,
+     "evaluated": 14,
+     "scored": 10918616,
+     "seconds": 24.6
+    }
+   },
+   "best": 1,
+   "finished": {
+    "states": 10418,
+    "grid": 0.058980717972137296,
+    "chain": 0.05898071726196168
+   }
+  },
+  "pace6": {
+   "late": {
+    "0": {
+     "code": "mine < 2",
+     "proved": 0.06155808580184952,
+     "bound": 0.05243116402716045,
+     "stages": 5,
+     "evaluated": 7,
+     "scored": 2235480,
+     "seconds": 6.2
+    },
+    "1": {
+     "code": "((own1 < 3) && (own0 < 2)) || ((cfg >= 1) && (mine + 6 < other))",
+     "proved": 0.058982834070298404,
+     "bound": 0.05724476291091887,
+     "stages": 8,
+     "evaluated": 46,
+     "scored": 15156958,
+     "seconds": 38.7
+    }
+   },
+   "best": 1,
+   "finished": {
+    "states": 10418,
+    "grid": 0.058980717972137296,
+    "chain": 0.05898071726196168
+   }
+  },
+  "pace9": {
+   "late": {
+    "0": {
+     "code": "(((own0q < 1) && (mine < 3)) || (mine + 9 < other)) && (own0q + own1q < 2)",
+     "proved": 0.0545014089093083,
+     "bound": 0.05243116402716045,
+     "stages": 9,
+     "evaluated": 39,
+     "scored": 11273218,
+     "seconds": 16.4
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 11542,
+    "grid": 0.05449912740911391,
+    "chain": 0.05449912679566438
+   }
+  }
+ },
+ "12": {
+  "pace2": {
+   "late": {
+    "1": {
+     "code": "own0 < 2",
+     "proved": 0.032273510735996165,
+     "bound": 0.02132817893146455,
+     "stages": 4,
+     "evaluated": 8,
+     "scored": 1495756,
+     "seconds": 38.1
+    },
+    "2": {
+     "code": "mine < 4",
+     "proved": 0.03059889233208272,
+     "bound": 0.023171440453488477,
+     "stages": 5,
+     "evaluated": 10,
+     "scored": 3872480,
+     "seconds": 49.0
+    },
+    "3": {
+     "code": "((own0 < 4) || (cfg >= 1)) && (max(own0, own1) + 2 < max(oth0, oth1))",
+     "proved": 0.026667021787234024,
+     "bound": 0.024671934203651442,
+     "stages": 8,
+     "evaluated": 11,
+     "scored": 5076800,
+     "seconds": 197.7
+    }
+   },
+   "best": 3,
+   "finished": {
+    "states": 91500,
+    "grid": 0.026665863092726453,
+    "chain": 0.02666586133286544
+   }
+  },
+  "pace3": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.030019218761222006,
+     "bound": 0.019299125224803076,
+     "stages": 3,
+     "evaluated": 6,
+     "scored": 39210,
+     "seconds": 11.1
+    },
+    "1": {
+     "code": "mine < 3",
+     "proved": 0.028831937544818647,
+     "bound": 0.02132817893146455,
+     "stages": 5,
+     "evaluated": 10,
+     "scored": 3872480,
+     "seconds": 52.7
+    },
+    "2": {
+     "code": "((max(own0, own1) + 1 < max(oth0, oth1)) && (own0 < 3)) || ((mine + 9 < other) && (cfg >= 1))",
+     "proved": 0.024659888525062203,
+     "bound": 0.023171440453488477,
+     "stages": 9,
+     "evaluated": 26,
+     "scored": 10972414,
+     "seconds": 165.9
+    },
+    "3": {
+     "code": "(((own0 < 4) && (mine + 3 < other)) || (oth0 + 2 * cfg >= 13)) && (max(own0, own1) < 7)",
+     "proved": 0.02817480571818223,
+     "bound": 0.024671934203651442,
+     "stages": 10,
+     "evaluated": 1,
+     "scored": 8221542,
+     "seconds": 55.0
+    }
+   },
+   "best": 2,
+   "finished": {
+    "states": 72165,
+    "grid": 0.02465824613064821,
+    "chain": 0.0246582446960163
+   }
+  },
+  "pace4": {
+   "late": {
+    "0": {
+     "code": "own0q < 1",
+     "proved": 0.030019218761222006,
+     "bound": 0.019299125224803076,
+     "stages": 3,
+     "evaluated": 7,
+     "scored": 1495756,
+     "seconds": 15.2
+    },
+    "1": {
+     "code": "((mine + 10 < other) && (cfg >= 1)) || ((max(own0, own1) + 0 < max(oth0, oth1)) && (own0 < 2))",
+     "proved": 0.023033087855580798,
+     "bound": 0.02132817893146455,
+     "stages": 8,
+     "evaluated": 30,
+     "scored": 14817334,
+     "seconds": 157.0
+    },
+    "2": {
+     "code": "((max(own0, own1) + 1 < max(oth0, oth1)) && (own0 < 3)) || ((mine + 9 < other) && (cfg >= 1))",
+     "proved": 0.024659888525062203,
+     "bound": 0.023171440453488477,
+     "stages": 9,
+     "evaluated": 15,
+     "scored": 14745888,
+     "seconds": 174.0
+    }
+   },
+   "best": 1,
+   "finished": {
+    "states": 45747,
+    "grid": 0.023031680945329425,
+    "chain": 0.023031680118588038
+   }
+  },
+  "pace6": {
+   "late": {
+    "0": {
+     "code": "(own0q < 1) && (own1 < 5)",
+     "proved": 0.02488079565224375,
+     "bound": 0.019299125224803076,
+     "stages": 6,
+     "evaluated": 8,
+     "scored": 3421360,
+     "seconds": 21.6
+    },
+    "1": {
+     "code": "(((own0 < 2) || (oth0 + 2 * cfg >= 13)) && (max(own0, own1) < 6)) || (mine + 14 < other)",
+     "proved": 0.02293838947708026,
+     "bound": 0.02132817893146455,
+     "stages": 9,
+     "evaluated": 59,
+     "scored": 25559464,
+     "seconds": 164.7
+    }
+   },
+   "best": 1,
+   "finished": {
+    "states": 59489,
+    "grid": 0.022936536730657386,
+    "chain": 0.02293653523845462
+   }
+  },
+  "pace9": {
+   "late": {
+    "0": {
+     "code": "(((own0q < 1) || (oth0 + 2 * cfg >= 13)) && (mine < 6)) || (mine + 15 < other)",
+     "proved": 0.02052941387862337,
+     "bound": 0.019299125224803076,
+     "stages": 9,
+     "evaluated": 39,
+     "scored": 15821336,
+     "seconds": 175.9
+    },
+    "1": {
+     "code": "(((max(own0, own1) + 1 < max(oth0, oth1)) && (own0 < 2)) || (max(own0, own1) + 8 < max(oth0, oth1))) || (mine + 14 < other)",
+     "proved": 0.022916648503901568,
+     "bound": 0.02132817893146455,
+     "stages": 10,
+     "evaluated": 2,
+     "scored": 11732820,
+     "seconds": 97.8
+    }
+   },
+   "best": 0,
+   "finished": {
+    "states": 52593,
+    "grid": 0.02052801139256618,
+    "chain": 0.0205280108037582
+   }
+  }
+ }
+}
