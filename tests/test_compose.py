@@ -179,13 +179,51 @@ def test_losses_at_the_link():
                 for D in range(3):
                     np.add.at(x, np.clip(np.arange(room + 1) + D - 1, 0, room), y * (sent == D))
             exact = float(y[room][sent == 2].sum())       # full, and two packets for one place
-            print(f"  room for {room}: {exact:.3e} lost per step, proved {link.lost(room):.3e}")
+            print(f"  room for {room}: {exact:.3e} lost per step, proved {link.lost(room):.3e}, with one "
+                  f"or two newest steps {link.lost(room, 1):.3e}, {link.lost(room, 2):.3e}")
             low = least_lost([alone] * 2, 1, room)
             assert low <= exact <= link.lost(room) < 8 * exact
             assert room or low > 0.999999 * exact       # without room, the bound is exact
+            sharp = [link.lost(room, newest) for newest in (1, 2)]
+            assert exact <= sharp[1] <= sharp[0] * (1 + 1e-9) < 0.8 * link.lost(room)
+            assert sharp[1] < (1.4 if room else 1 + 1e-6) * exact
             for w in (4, 9):                            # the bracket of loss_check.py
                 least_, most = between(arrivals(m, 2, w), 1, room)
                 assert least_ * (1 - 1e-8) <= exact <= most * (1 + 1e-8)    # pi is rounded up
+
+
+def test_sharper_losses_on_random_networks():
+    """`Link.lost` with conditions on the newest steps, for programs that send up to two packets and
+    for several limits on the transform and on the windows, against the exact chain."""
+    rng, seen = np.random.default_rng(11), 0
+    while seen < 150:
+        n, count = int(rng.integers(2, 5)), int(rng.integers(2, 4))
+        P, sent = rng.dirichlet(np.ones(n) * 0.5, n), rng.integers(0, 3, n)
+        rate = int(rng.integers(1, 2 * count))
+        m = Module(P, sent)
+        if float(m.pi @ m.sent) * count >= 0.9 * rate or sent.max() * count <= rate:
+            continue
+        Q, d = sp.identity(1, format="csr"), np.zeros(1, int)
+        for _ in range(count):
+            Q, d = sp.kron(Q, m.P, format="csr"), (d[:, None] + m.sent).ravel()
+        link, T = Link([(m, count)], rate, most=20, horizon=int(rng.integers(3, 40))), Q.T.toarray()
+        for room in (0, 1, 2, 5):
+            x = np.zeros((room + 1, len(d)))
+            x[0] = 1 / len(d)
+            to = np.clip(np.arange(room + 1)[:, None] + d - rate, 0, room)
+            over = np.maximum(np.arange(room + 1)[:, None] + d - rate - room, 0)
+            for _ in range(3000):
+                y = x @ T.T
+                x, old = np.zeros_like(x), x
+                np.add.at(x, (to, np.broadcast_to(np.arange(len(d)), to.shape)), y)
+                if abs(x - old).sum() < 1e-14:
+                    break
+            exact = float((y * over).sum())
+            for newest in (1, 2):
+                most = link.lost(room, newest, 2 ** int(rng.integers(8, 16)), int(rng.integers(2, 40)))
+                assert exact * (1 - 1e-9) - 1e-13 <= most <= link.lost(room) * (1 + 1e-9)
+                assert room or most <= exact * (1 + 1e-6) + 1e-12
+            seen += 1
 
 
 def test_losing_packets_at_the_switches_does_not_help():

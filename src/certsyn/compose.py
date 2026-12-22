@@ -26,6 +26,8 @@ S_n - S_(n-1) is that step's arrivals minus the rate. The contract of a program 
 
   `Module.windows`   the joint law of the packets sent in n steps and in the first of them, for
                      every n up to a horizon
+  `Module.ends`      the same with the packets of each of the last one or two steps as well, for the
+                     loss at a link with little space (`Link.lost`)
   `Module.beyond`    for the longer windows, numbers x and m for some theta, with
                      E exp(theta * packets sent in n steps) <= x m^(n - horizon)
 
@@ -40,6 +42,7 @@ from __future__ import annotations
 from math import comb, exp, log
 
 import numpy as np
+import scipy.fft
 import scipy.sparse as sp
 from scipy.sparse.csgraph import breadth_first_order, connected_components
 from scipy.sparse.linalg import splu
@@ -110,7 +113,7 @@ class Module:
         # stationary distribution by a factor of at most (1 + apart)^(2 n), and so `slip` per step.
         self.slip = self.apart + (self.n + 9) * EPS
         self.pi = self._stationary() * (1 + 3 * self.n * self.apart)
-        self._windows, self._growth, self._beyond = {}, {}, {}
+        self._windows, self._growth, self._beyond, self._ends = {}, {}, {}, {}
 
     def _stationary(self) -> np.ndarray:
         """An upper bound on every entry of the stationary distribution, at most 1e-9 too large in
@@ -174,6 +177,29 @@ class Module:
             self._windows[phase] = out * (1 + 40 * horizon * self.slip)
         return self._windows[phase][:horizon]
 
+    def ends(self, middle: int, newest: int, phase: int = 0) -> np.ndarray:
+        """[d_1, ..., d_newest, d, k]: the probability that the program sends d packets in a step that
+        leaves the clock at `phase`, then k in `middle` steps, and then d_newest, ..., d_1 in single
+        steps. So d_1 belongs to the last step."""
+        J, key = self.most + 1, (newest, phase % self.phases)
+        rows = [self.sent == j for j in range(J)]
+        if key not in self._ends:
+            after, pi = np.ones((self.n, 1)), self._start(phase)    # [state, d_1 ... d_newest]
+            for _ in range(newest):
+                after = np.stack([self.P @ (after * r[:, None]) for r in rows], axis=2)
+                after = after.reshape(self.n, -1)
+            self._ends[key] = after, [], np.stack([pi * r for r in rows], axis=1)[:, :, None]
+        after, laws, V = self._ends[key]                            # V: [state, d, k] after the middle
+        while len(laws) <= middle:
+            law = (after.T @ V.reshape(self.n, -1)).reshape((J,) * (newest + 1) + (-1,))
+            laws.append(law * (1 + 40 * (len(laws) + newest + 1) * self.slip))
+            U = (self.P.T.tocsr() @ V.reshape(self.n, -1)).reshape(V.shape)
+            V = np.zeros((self.n, J, V.shape[2] + self.most))
+            for j, r in enumerate(rows):
+                V[r, :, j:j + U.shape[2]] = U[r]
+            self._ends[key] = after, laws, V
+        return laws[middle]
+
     def growth(self, theta: float) -> tuple[float, np.ndarray]:
         """(log m, G) with G >= 1 and P_theta G <= m G, where P_theta weighs each move by
         exp(theta * packets sent)."""
@@ -234,7 +260,8 @@ class Link:
             self.horizon *= 2
         horizon, theta = self.horizon, self._theta()
         self.high, self.low = np.zeros(most + 1), np.zeros(most + 1)
-        top = sum(n * a.most for a, n, _ in modules)
+        self._later = np.zeros((horizon + 1, most + 1))      # what the windows longer than n add
+        self.top = top = sum(n * a.most for a, n, _ in modules)
         for n in range(1, horizon + 1):
             size = 2 ** int(np.ceil(np.log2(top * n + 2)))
             start, low = np.minimum(b + rate * n, size), np.zeros(most + 1)
@@ -251,7 +278,9 @@ class Link:
                     self.high += (c[start] - c[np.minimum(start + D - rate, size)] +
                                   2 * size * EPS * c[start] + slack) / len(self.phases)
             self.low = np.maximum(self.low, low / len(self.phases))
+            self._later[n] = self.high
         self.high += self._beyond(b, horizon)
+        self._later = self.high - self._later + 4 * horizon * EPS * self.high       # rounding of the sums
         self.high[0] = self.low[0] = 1.0
         if not (np.isfinite(self.high).all() and np.isfinite(self.low).all()):
             raise OverflowError("no bound within the range of the numbers")
@@ -342,19 +371,103 @@ class Link:
         ok = self.high <= chance
         return int(ok.argmax()) if ok.any() else None
 
-    def lost(self, room: int) -> float:
+    def lost(self, room: int, newest: int = 0, cells: int = 2**21, longest: int = 250) -> float:
         """An upper bound on the packets lost per step at a link that can keep `room` packets
         after it has sent.
 
-        With the same arrivals, this link never holds more than one with unlimited space. If it loses
-        l packets in a step, the other one then holds at least room + l, and l is at most the
-        arrivals of one step minus the rate. So E l <= sum_j P(q >= room + j) over those j.
-        The bound counts every step in which the unlimited link is that full, so it can be several
-        times too large when the link stays full for long."""
-        most = sum(n * a.most for a, n, _ in self.modules) - self.rate
+        Suppose the link loses at least j packets in a step. Go back in time from there to the last
+        step after which it was empty, n steps ago. It held at most `room` packets in between and was
+        never empty, so S_m >= j for all m <= n, and S_n >= room + j. Hence some n has
+
+            S_n >= room + j > S_m >= j   for all 0 < m < n,
+
+        and the packets lost per step are at most the sum of these chances over n and j. The bound
+        keeps the conditions for m = n - 1 and for the `newest` steps, m = 1, ..., newest, as long as
+        the transform has at most `cells` entries. For windows of more than `longest` steps, and for
+        all with `newest` = 0, it only uses S_(n-1) < room + j. That is the sum of P(q >= room + j) for
+        a link with unlimited space. For `newest` > 0 and a link without room, only n = 1 is left, and
+        the result is exact up to rounding."""
+        most = self.top - self.rate
         if room + most >= len(self.high):
             raise ValueError("the bounds do not reach that far")
-        return float(self.high[room + 1:room + most + 1].sum()) * (1 + 1e-12)
+        quick = float(self.high[room + 1:room + most + 1].sum()) * (1 + 1e-12)
+        if not newest:
+            return quick
+        rest = self._later[:, room + 1:room + most + 1].sum(axis=1) * (1 + 1e-12)
+        theta, total, paths = self._theta(), 0.0, {}
+        for n in range(1, min(longest, self.horizon) + 1):
+            for near in range(min(newest, n - 1), -1, -1):
+                size = 2 ** int(np.ceil(np.log2(self.top * (n - 1 - near) + 2)))
+                if (self.top + 1) ** (near + 1) * size <= 2 * cells:
+                    break
+            if (n == 1, near) not in paths:
+                paths[n == 1, near] = self._paths(room, near, n == 1)
+            total += self._window(n, near, size, theta, paths[n == 1, near])
+            if not room:
+                return total
+            if rest[n] < 1e-3 * total:
+                break
+        return min(float(total + rest[n]) * (1 + 1e-9), quick)
+
+    def room(self, limit: float, newest: int = 2) -> tuple[int, float] | None:
+        """The smallest room for which `lost` proves at most `limit` packets lost per step, and that
+        bound. The quick bound finds a first room, and the sharper one goes down from there."""
+        reach = len(self.high) - self.top + self.rate - 1
+        room = next((k for k in range(reach) if self.lost(k) <= limit), None)
+        if room is None:
+            return None
+        best = room, self.lost(room, newest)
+        while room and (less := self.lost(room - 1, newest)) <= limit:
+            room, best = room - 1, (room - 1, less)
+        return best
+
+    def _paths(self, room: int, near: int, only: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The combinations of arrivals in the newest `near` steps and in the oldest one that meet the
+        conditions of `lost`, for every j: their place in the transform, the packets that have to
+        arrive in the middle for S_(n-1), without the rate, and S_n. `only` is for windows of one step."""
+        grid = np.indices((self.top + 1,) * (near + 1)).reshape(near + 1, -1)
+        S, jump = np.cumsum(grid[:near] - self.rate, axis=0), grid[near] - self.rate
+        out = []
+        for j in range(1, self.top - self.rate + 1):
+            if only:                                                    # S_0 = 0
+                at = np.flatnonzero(jump >= room + j)
+                out.append((at, 0 * at, jump[at]))
+                continue
+            inside = ((S >= j) & (S < room + j)).all(axis=0)
+            for before in range(max(j, room + j - jump.max()), room + j):              # S_(n-1)
+                at = np.flatnonzero(inside & (before + jump >= room + j))
+                out.append((at, before - (S[-1][at] if near else 0 * at), before + jump[at]))
+        return tuple(np.concatenate([x[i] for x in out]) if out else np.zeros(0, int) for i in range(3))
+
+    def _window(self, n: int, near: int, size: int, theta: float, paths) -> float:
+        """The chance of the paths of `lost` that last n steps, at most, summed over j.
+
+        The transform works on the law times exp(theta * packets), scaled to total 1. Its error in
+        the mean square is at most 8 log2(entries) EPS for each program and for the way back, and as
+        many EPS again as four times the lengths that are not powers of two."""
+        at, middle, end = paths
+        shape, steps = (self.top + 1,) * (near + 1) + (size,), n - 1 - near
+        middle = middle + self.rate * steps
+        fits = (middle >= 0) & (middle <= self.top * steps)
+        at, middle, end = at[fits], middle[fits], end[fits]
+        if not len(at):
+            return 0.0
+        total, programs = 0.0, sum(count for _, count, _ in self.modules)
+        error = EPS * (programs + 1) * (8 * np.log2(np.prod(shape, dtype=float)) + 4 * sum(shape[:-1]) + 8)
+        for phase in self.phases:
+            F, scale = 1.0, 0.0
+            for a, count, ahead in self.modules:
+                f = a.ends(steps, near, phase + ahead)
+                with np.errstate(divide="ignore"):
+                    y = np.log(f) + theta * np.indices(f.shape).sum(axis=0)
+                shift = y.max()
+                f = np.exp(y - shift)
+                weight = f.sum()
+                F = F * scipy.fft.rfftn(f / weight, shape) ** count
+                scale += count * (shift + log(weight))
+            law = np.maximum(scipy.fft.irfftn(F, shape).reshape(-1, size)[at, middle], 0) + error
+            total += float(law @ np.exp(np.minimum(scale - theta * (self.rate * n + end), 700)))
+        return total / len(self.phases) * (1 + 1e-9)
 
     def needed(self, chance: float) -> int:
         """Proved: P(q >= b) > chance for every smaller b > 0."""

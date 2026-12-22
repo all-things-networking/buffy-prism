@@ -5,9 +5,10 @@
 Flow 0 may lose at most 1 in 100,000 packets in the whole network, wherever it loses them, and flow 1
 as many at its switch. The search moves the thresholds of the scheduler with a register
 (pacing_study.py) to find the smallest link buffer for which this is proved. A program that sends
-more evenly loses more packets at the switch and fewer at the link. The finished programs are then
-evaluated with less and with more traffic than the model has (`--load` does only this). The results
-go to results/budget.json and results/edge_budget_*.buffy.
+more evenly loses more packets at the switch and fewer at the link. The search uses the quick bound of
+`Link.lost`. The finished programs are then evaluated with the sharper one, with less and with more
+traffic than the model has (`--load` does only this). The results go to results/budget.json and
+results/edge_budget_*.buffy.
 """
 
 import argparse
@@ -53,9 +54,9 @@ ARRIVALS = (("{0: 0.4, 1: 0.3, 2: 0.3}",
             ("bernoulli(0.35)", lambda f: f"bernoulli({.35 * f:.6f})"))
 
 
-def under_load(job) -> list:
-    """The losses of flow 0 (in all, at most) and flow 1 if both send f times the modelled traffic."""
-    n, r, f = job
+def at_load(n, r: dict, f: float) -> tuple[list, Link, float]:
+    """The losses at the switch, the link, and the packets of flow 0 per step, if both flows send f
+    times the modelled traffic."""
     s = (RESULTS / r.get("file", f"edge_budget_{n}x{r['rate']}.buffy")).read_text()
     for old, new in ARRIVALS:
         if s.count(old) != 1:
@@ -67,7 +68,14 @@ def under_load(job) -> list:
         k = build(p)
     first = [average(k.P, k.rewards[q]) / (a * f) for q, a in RATES.items()]
     link = Link([(Module(k.P, k.var("edge_sent")), int(n))], r["rate"], most=80, longer=1e-7)
-    return [f, first[0] + link.lost(r["buffer"]) / (int(n) * RATES["drops0"] * f), first[1]]
+    return first, link, int(n) * RATES["drops0"] * f
+
+
+def under_load(job) -> list:
+    """The losses of flow 0 (in all, at most) and flow 1 if both send f times the modelled traffic."""
+    n, r, f = job
+    first, link, sent = at_load(n, r, f)
+    return [f, first[0] + link.lost(r["buffer"], 2) / sent, first[1]]
 
 
 def any_scheduler(f: float, weight: float, serve0=None, tol: float = 2e-9) -> tuple[float, float]:
@@ -111,12 +119,13 @@ def loads(jobs: int):
         for n, r in out.items():
             r["any scheduler"] = everyone
             r["loads"] = list(pool.map(under_load, [(n, r, f) for f in LOADS]))
+            r["total"] = next(zero for f, zero, _ in r["loads"] if f == 1)
             for f, zero, one in r["loads"]:
                 say(f"  {n} switches, {f} times the traffic: flow 0 at most {zero:.2e}, flow 1 {one:.2e}")
     (RESULTS / "budget.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
-def margin(a, f: float = 1.05, room: int = 14):
+def margin(a, f: float = 1.05):
     """Check the program for eight switches that is written for 5% more traffic, at every load.
 
     Its condition also reads the queue of flow 1. A random local search of 15 minutes over the six
@@ -127,9 +136,13 @@ def margin(a, f: float = 1.05, room: int = 14):
     (RESULTS / file).write_text(
         f"// Written by certsyn from {MODEL.name} for 8 switches that share a link of 5 packets per "
         f"step, for up to {f} times the traffic.\n\n" + body[body.index("const B"):])
-    r = {"file": file, "code": code, "rate": 5, "buffer": room}
+    r = {"file": file, "code": code, "rate": 5}
+    first, link, sent = at_load(8, r, f)
+    r["buffer"], lost = link.room((LOSS - first[0]) * sent)
+    say(f"  with a margin: room for {r['buffer']} at {f} times the traffic")
     with ProcessPoolExecutor(a.jobs) as pool:
-        r["loads"] = list(pool.map(under_load, [(8, r, x) for x in LOADS]))
+        r["loads"] = sorted([[f, first[0] + lost / sent, first[1]],
+                             *pool.map(under_load, [(8, r, x) for x in LOADS if x != f])])
     for x, zero, one in r["loads"]:
         say(f"  with a margin, {x} times the traffic: flow 0 at most {zero:.2e}, flow 1 {one:.2e}")
     (RESULTS / "budget_margin.json").write_text(json.dumps(r, indent=1) + "\n")
@@ -180,7 +193,7 @@ def main():
                                       for j, x in enumerate(t)))
                          for t in best for i in range(len(t)) for d in (-3, -1, 1, 3)]
             out[n] = r | {"rate": rate, "tried": len(seen), "seconds": time.time() - began,
-                          "fixed split": seen[start]["buffer"], "needed": needed(n, rate)}
+                          "needed": needed(n, rate)}
             say(f"  {n} switches: every program needs room for at least {out[n]['needed'][0]}, and "
                 f"then loses at least {out[n]['needed'][1]:.2e}")
             body = text(steps(best[0]), "sends in a row", len(best[0]) - 1)

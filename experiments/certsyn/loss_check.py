@@ -2,8 +2,8 @@
 
     BUFFYC=/path/to/buffyc-mc python experiments/certsyn/loss_check.py
 
-`Link.lost` adds up all windows, so a small enough link buffer can lack a proof. This script brackets
-the true loss in another way. The exact joint law of the link's arrivals in the last few steps gives
+`Link.lost` leaves out some of the conditions for a loss, so its bound can be above the true loss. This
+script brackets the true loss in another way. The exact joint law of the link's arrivals in the last few steps gives
 the loss at the end of them for a link that starts empty and for one that starts full. The loss grows
 with what the link holds at the start, so the truth lies between the two. This uses plain floating
 point and only works for a few steps. The result goes to results/loss_check.json.

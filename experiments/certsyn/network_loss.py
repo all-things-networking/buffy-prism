@@ -30,12 +30,13 @@ def main():
             parts = [(m, n // m.phases, z) for z in range(m.phases)]
             link = Link(parts, rate, most=80, longer=3e-8)
             sent = n * RATES["drops0"]                              # packets of flow 0 per step
-            total = [first[0] + link.lost(room) / sent for room in range(80 - n)]
-            room = next((r for r, x in enumerate(total) if x <= LOSS), None)
-            out[name]["sizes"][n] = {"rate": rate, "buffer": room, "total": total}
-            say(f"  {name}, {n} switches: {first[0]:.2e} at the switch, " + (
-                f"{total[room]:.2e} in all with {room} packets at the link" if room is not None
-                else f"at least {min(total):.2e} in all"))
+            # `quick` compares the link with one that has unlimited space.
+            (quick, _), (room, lost) = (link.room((LOSS - first[0]) * sent, x) for x in (0, 2))
+            less = first[0] + link.lost(room - 1, 2) / sent if room else None
+            out[name]["sizes"][n] = {"rate": rate, "buffer": room, "total": first[0] + lost / sent,
+                                     "less": less, "quick": quick}
+            say(f"  {name}, {n} switches: {first[0]:.2e} at the switch, {first[0] + lost / sent:.2e} in "
+                f"all with {room} packets at the link ({quick} with the quick bound), one less {less}")
     (RESULTS / "network_loss.json").write_text(json.dumps(out, indent=1) + "\n")
 
 

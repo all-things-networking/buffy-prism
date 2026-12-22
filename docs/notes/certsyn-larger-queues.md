@@ -555,31 +555,37 @@ A clock gives a chain a period, and then the switches are independent only for a
 clock. The contract has one distribution per phase, and the bounds are averages over the phases.
 `compose.py` refuses a program with a period if it is not told which variable is the clock.
 
-**The loss of the whole network.** With the same arrivals, a link that can keep K packets after it
-has sent never holds more than a link with unlimited space. If it loses l packets in a step, the
-unlimited link holds at least K + l, and l is at most the arrivals of one step minus the rate. The packets lost per step
-are therefore at most the sum of P(queue ≥ K + j) over those j, and all of these are proved above.
+**The loss of the whole network.** A link that can keep K packets after it has sent loses packets only
+when it is full and more arrive. Suppose that it loses at least j packets in a step. Go back in time
+from there to the last step after which it was empty, n steps ago. In between it held at most K packets
+and was never empty. With Sₘ for the arrivals of the last m steps minus what the link can send in them,
+Sₘ is then at least j for every m up to n, and Sₙ is at least K + j. Hence some n has
+
+Sₙ ≥ K + j > Sₘ ≥ j   for all 0 < m < n,
+
+and the packets lost per step are at most the sum of these chances over n and j. The proof keeps the
+conditions for m = n − 1 and for the newest two steps, m = 1 and 2. For this, the contract of a program
+also gives the packets of each of its last two steps. In long windows of large networks, the proof
+only uses the newest step, or none, to keep the transforms small. For a link that keeps nothing, only
+n = 1 is left, and the bound is exact up to rounding.
+
 [`network_loss.py`](../../experiments/certsyn/network_loss.py) adds the loss at the switches. It
 finds the smallest K for which flow 0 is proved to lose at most one packet in 100,000 in all. The
-last column says how much is enough in truth:
+column "by the backlog" uses the sum of P(queue ≥ K + j) for a link with unlimited space, which also
+bounds the loss. It counts every step in which that link holds too much, even if nothing new arrives:
 
-| scheduler | loss at the switch | K proved for 8 switches | for 16 | for 32 | K that is enough (8, 16, 32) |
-|---|---|---|---|---|---|
-| synthesised, without a register | 6.8 × 10⁻⁶ | 22 | 17 | 13 | 18, 15, 12 (simulated) |
-| synthesised, with a register | 9.8 × 10⁻⁶ | 6 | 6 | 8 | 4 (simulated), 6, 8 |
-| synthesised, with a clock | 7.1 × 10⁻⁶ | 2 | 1 | 0 | 1, 0, 0 |
+| scheduler | loss at the switch | K proved for 8, 16 and 32 switches | by the backlog | K that is enough |
+|---|---|---|---|---|
+| synthesised, without a register | 6.8 × 10⁻⁶ | 19, 15, 12 | 22, 17, 13 | 18, 15, 12 (simulated) |
+| synthesised, with a register | 9.8 × 10⁻⁶ | 4, 6, 8 | 6, 6, 8 | 4 (simulated), 6, 8 |
+| synthesised, with a clock | 7.1 × 10⁻⁶ | 1, 0, 0 | 2, 1, 0 | 1, 0, 0 |
 
-The proof counts every step in which the unlimited link holds more than K packets, although the other
-link loses packets only when new ones arrive. It is loose when the link stays full for long. In a
-simulation of eight switches with a register and K = 3, the link loses 2.8 × 10⁻⁷ of the packets, and
-the bound is 2.3 × 10⁻⁶. With 32 switches that take turns, a link that keeps nothing loses 3.0 × 10⁻⁷,
-and the bound is 3.2 × 10⁻⁷.
-
-[`loss_check.py`](../../experiments/certsyn/loss_check.py) brackets the true loss without this
-argument. It takes the exact joint distribution of the arrivals in the last 4 to 7 steps, and starts
-the link empty for a lower limit and full for an upper one. The values in the last column without
-"simulated" come from these limits. Each is the smallest K that is enough. They are computed in floating
-point without bounds on the rounding errors.
+[`loss_check.py`](../../experiments/certsyn/loss_check.py) brackets the true loss in another way. It
+takes the exact joint distribution of the arrivals in the last 4 to 7 steps, and starts the link empty
+for a lower limit and full for an upper one. The values in the last column without "simulated" come
+from these limits, in floating point without bounds on the rounding errors. Each is the smallest K that
+is enough. The proof can still be loose: with eight switches, a register and K = 3, the link loses
+2.8 × 10⁻⁷ of the packets in a simulation, and the bound is 8.5 × 10⁻⁷.
 
 **Splitting the loss budget.** The programs above were chosen for the backlog of the link.
 [`budget_study.py`](../../experiments/certsyn/budget_study.py) searches for the thresholds that need
@@ -588,7 +594,7 @@ lose at most one packet in 100,000 at its switch:
 
 | switches | flow 0 goes if it has at least, for `reg` = 0, 1, 2 or 3 | loss at the switch | loss in all, proved | K | K proved for the program above | average wait of flow 0 (steps) |
 |---|---|---|---|---|---|---|
-| 8 | 1, 20, 32 or 36 packets | 2.7 × 10⁻⁶ | 5.4 × 10⁻⁶ | 3 | 6 | 21 |
+| 8 | 1, 20, 32 or 36 packets | 2.7 × 10⁻⁶ | 3.6 × 10⁻⁶ | 3 | 4 | 21 |
 | 16 | 1, 15, 24 or 28 packets | 5.8 × 10⁻⁹ | 2.0 × 10⁻⁶ | 5 | 6 | 16 |
 | 32 | 1, 13, 20 or 21 packets | 7.2 × 10⁻¹¹ | 4.3 × 10⁻⁶ | 6 | 8 | 14 |
 
@@ -597,11 +603,11 @@ link, so the switches use lower thresholds, and packets of flow 0 wait less. The
 a real gain there. With one packet less than 6 and 8, the program above loses 1.16 × 10⁻⁵ and
 1.04 × 10⁻⁵, which is over the limit.
 
-With eight switches the gain is a lower loss and a proof for a smaller buffer. The limits of
-`loss_check.py` put the new program's loss with K = 3 between 2.8 × 10⁻⁶ and 3.4 × 10⁻⁶, and
-simulations at 2.9 × 10⁻⁶. The program above has no proof below K = 6, but 1.8 × 10¹⁰ simulated steps
-give it (9.990 ± 0.002) × 10⁻⁶ with K = 3, right at the limit, and 9.74 × 10⁻⁶ with K = 4. Its packets
-wait 19 steps, two fewer than those of the new program.
+With eight switches the gain is mainly a lower loss. The limits of `loss_check.py` put the new
+program's loss with K = 3 between 2.8 × 10⁻⁶ and 3.4 × 10⁻⁶, and simulations at 2.9 × 10⁻⁶. The program
+above is proved to keep the limit with K = 4. With K = 3, 1.8 × 10¹⁰ simulated steps give it
+(9.990 ± 0.002) × 10⁻⁶, right at the limit. Its packets wait 19 steps, two fewer than those of the new
+program.
 
 These three values of K are the smallest possible, in the long run, for independent programs whose
 chains have no period. Suppose switch i loses a share xᵢ of flow 0. It then sends
@@ -621,20 +627,20 @@ losses of flow 0 (in all, proved) and flow 1 (at the switch) are:
 |---|---|---|---|
 | 0.90x | 8.0 × 10⁻⁸ and 5.9 × 10⁻¹¹ | 4.0 × 10⁻⁷ and 3.6 × 10⁻¹⁰ | 4.2 × 10⁻⁷ and 1.5 × 10⁻⁹ |
 | 0.95x | 4.7 × 10⁻⁷ and 9.2 × 10⁻⁹ | 8.9 × 10⁻⁷ and 3.2 × 10⁻⁸ | 1.4 × 10⁻⁶ and 8.5 × 10⁻⁸ |
-| 1.00x | 5.4 × 10⁻⁶ and 8.0 × 10⁻⁷ | 2.0 × 10⁻⁶ and 1.8 × 10⁻⁶ | 4.3 × 10⁻⁶ and 3.4 × 10⁻⁶ |
-| 1.02x | 2.4 × 10⁻⁵ and 4.1 × 10⁻⁶ | 2.7 × 10⁻⁶ and 7.5 × 10⁻⁶ | 6.5 × 10⁻⁶ and 1.3 × 10⁻⁵ |
-| 1.05x | 2.8 × 10⁻⁴ and 3.8 × 10⁻⁵ | 6.0 × 10⁻⁶ and 5.9 × 10⁻⁵ | 1.3 × 10⁻⁵ and 8.7 × 10⁻⁵ |
-| 1.10x | 1.1 × 10⁻² and 9.8 × 10⁻⁴ | 4.9 × 10⁻⁴ and 1.3 × 10⁻³ | 5.2 × 10⁻⁵ and 1.5 × 10⁻³ |
+| 1.00x | 3.6 × 10⁻⁶ and 8.0 × 10⁻⁷ | 2.0 × 10⁻⁶ and 1.8 × 10⁻⁶ | 4.3 × 10⁻⁶ and 3.4 × 10⁻⁶ |
+| 1.02x | 1.0 × 10⁻⁵ and 4.1 × 10⁻⁶ | 2.6 × 10⁻⁶ and 7.5 × 10⁻⁶ | 6.5 × 10⁻⁶ and 1.3 × 10⁻⁵ |
+| 1.05x | 6.7 × 10⁻⁵ and 3.8 × 10⁻⁵ | 4.6 × 10⁻⁶ and 5.9 × 10⁻⁵ | 1.3 × 10⁻⁵ and 8.7 × 10⁻⁵ |
+| 1.10x | 1.6 × 10⁻³ and 9.8 × 10⁻⁴ | 1.2 × 10⁻⁴ and 1.3 × 10⁻³ | 4.0 × 10⁻⁵ and 1.5 × 10⁻³ |
 
-Both limits hold with 5% and 10% less traffic. With 2% more, both are proved only for 16 switches, and
-with 5% more, flow 1 is above its limit in all three. A value iteration over one switch shows what is
+Both limits hold with 5% and 10% less traffic. With 2% more, both are proved for 8 and 16 switches, for 8
+only just (9.998 × 10⁻⁶), and with 5% more, flow 1 is above its limit in all three. A value iteration over one switch shows what is
 possible at all: with 5% more traffic, some scheduler keeps the two losses at the switch below 10⁻⁵,
 and with 10% more, every scheduler loses at least 4.7 × 10⁻⁵ of one flow, because the queues of the
 switch are too short.
 
 For eight switches, a short random search at 5% more traffic also let the condition read flow 1's
 queue. It found this program, for which both limits are proved at all loads of the table up to 1.05x,
-with K = 14:
+with K = 8:
 
 ```c
 (( reg == 0 && q0 >= 1 ) || ( reg == 1 && q0 >= 17 ) || ( reg == 2 && q0 >= 32 )
@@ -739,7 +745,9 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   (4.8 ± 0.2) × 10⁻⁶ of 2 × 10⁸ steps, and the proof says at most 5.0 × 10⁻⁶.
 - **Losses at a shared link.** An independent review recomputed the losses of section 10 with its own
   chain of the switch and its own code. It also compared the bounds with exact solutions in 3,532 cases
-  on random small networks, and none was on the wrong side.
+  on random small networks, and none was on the wrong side. The sharper bound on the loss came after
+  that review. The review's exact solver finds none of its values on the wrong side in 2,340 further
+  cases.
   [`loss_check.py`](../../experiments/certsyn/loss_check.py) brackets the losses of the finished
   programs.
 - **Rejected files.** [`tests/test_exact.py`](../../tests/test_exact.py) changes a bound, a probability
