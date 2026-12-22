@@ -17,12 +17,16 @@ where it holds. For `a && b` that is a' diag(w) b, so one matrix product scores 
 comparisons, and `a || b` follows from a + b - ab. Longer conditions join good shorter ones in the
 same way.
 
+On a pipeline whose decisions come `late` steps after it saw the queues, the open choice is made
+in the program with that delay, and only programs with exactly that delay are taken.
+
 The scores only choose what to evaluate. Each program that is evaluated gets proved bounds from
 `Grid.solve`, and the solution with the condition left open is a lower bound for all of them.
 """
 
 from __future__ import annotations
 
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -30,8 +34,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .grid import Grid
-from .sketch import (Cond, _method, _python, comparisons, completions, fill, join, place,
-                     set_constants)
+from .pipeline import Reader
+from .sketch import (Cond, _method, _python, comparisons, completions, delayed, fill, join,
+                     pipeline_of, place, set_constants)
 
 
 @dataclass
@@ -72,16 +77,18 @@ def _objective(spec):
     return next(c for c in spec.costs if c.name == spec.minimise)
 
 
-def skeleton(spec, text: str, code: dict, gap: str, symbols, tol: float) -> Skeleton:
-    choice = spec.bound["hole"]
-    g = Grid(fill(text, {**code, gap: spec.bound["fill"][gap]}), _method(text),
-             _objective(spec).reward, choice)
+def skeleton(spec, text: str, code: dict, gap: str, symbols, tol: float,
+             late: int = 0) -> Skeleton:
+    choice, name = spec.bound["hole"], _method(text)
+    whole = fill(text, {**code, gap: spec.bound["fill"][gap]})
+    g = Grid(delayed(text, whole, late, [choice]), name, _objective(spec).reward, choice)
+    reader = Reader(re.sub(r"//[^\n]*", "", whole), name, (choice,))
     lo, _, V = g.solve(tol=tol)
     A = g.after(V, g.to[1]) - g.after(V, g.to[0])
     free = np.flatnonzero(np.any([a != b for (_, a), (_, b) in zip(g.to[0], g.to[1])], axis=0))
     key, values = np.zeros(len(free), dtype=np.int64), {}
     for s in symbols:
-        values[s] = v = g.symbol(spec.symbols[s]["code"]).ravel()[free]
+        values[s] = v = g.symbol(spec.symbols[s]["code"], reader).ravel()[free]
         key = key * (int(v.max()) - int(v.min()) + 1) + v - int(v.min())
     _, first, of = np.unique(key, return_index=True, return_inverse=True)
     table = {s: v[first] for s, v in values.items()}
@@ -109,6 +116,18 @@ def _truth(t, F: np.ndarray) -> np.ndarray:
         return F[t]
     a, b = _truth(t[1], F), _truth(t[2], F)
     return a * b if t[0] == "&&" else np.maximum(a, b)
+
+
+def simplify(t, F: np.ndarray):
+    """The tree without the parts that change nothing."""
+    if not isinstance(t, tuple):
+        return t
+    whole = _truth(t, F) > 0
+    for part in t[1:]:
+        if ((_truth(part, F) > 0) == whole).all():
+            return simplify(part, F)
+    new = (t[0], simplify(t[1], F), simplify(t[2], F))
+    return new if new == t else simplify(new, F)
 
 
 def _cond(t, atoms: list[Cond]) -> Cond:
@@ -199,9 +218,11 @@ def propose(w: np.ndarray, F: np.ndarray, depth: int, keep: int, many: int):
 
 def search(spec, hardware: str | None = None, constants: dict | None = None, rounds: int = 12,
            each: int = 6, keep: int = 400, tol: float = 1e-4, seconds: float = 600.0,
-           patience: int = 2, depth: int | None = None, threads: int = 3,
+           patience: int = 2, depth: int | None = None, threads: int = 3, late: int = 0,
            log=lambda text: None) -> Result:
-    """Find a condition for the sketch with the given constants (such as a queue size)."""
+    """Find a condition for the sketch with the given constants (such as a queue size), for
+    programs whose decisions come `late` steps after they saw the queues. The bound of the
+    result is for programs that are at least that late."""
     began = time.time()
     text = set_constants(spec.program.read_text(), constants or {})
     gap, = [g for g in spec.gaps if "forms" in spec.gaps[g]]
@@ -218,10 +239,17 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                               []).append(a)
     per = _objective(spec).per
     work = []
+    piped = pipeline_of(spec, hardware) is not None
+    many = (16 if piped else 4) * each                   # many candidates will not fit
     for code, own in groups.items():
         own = list(dict.fromkeys([*own, *plain]))
+        if piped:                                        # a part needs no more than the whole
+            steps = [place(spec, {gap: a.code, **dict(code)}, hardware) for a in own]
+            own = [a for a, d in zip(own, steps) if d is not None and d <= late]
+            if not own:
+                continue
         symbols = sorted(set().union(*(a.reads for a in own)))
-        sk = skeleton(spec, text, dict(code), gap, symbols, tol)
+        sk = skeleton(spec, text, dict(code), gap, symbols, tol, late)
         consts = {k: v for k, v in sk.grid.reader.consts.items()}
         F = np.stack([_holds(sk, spec, a, consts) for a in own]).astype(np.float32)
         _, first = np.unique(F.astype(bool), axis=0, return_index=True)
@@ -230,6 +258,8 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                      "consts": consts})
         log(f"  other gaps {dict(code)}: {len(own)} comparisons, {F.shape[1]} classes, "
             f"no program below {sk.bound / per:.4g}  [{time.time() - began:.0f} s]")
+    if not work:
+        return Result([], np.nan, 0, time.time() - began)
     bound = min(x["sk"].bound for x in work) / per
     rows, seen, scored, trace, stale = [], set(), 0, [], 0
     pool = ThreadPoolExecutor(threads)
@@ -244,16 +274,17 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                 weights += [(b["D"] * sk.regret, [size]), (b["D"] * b["A"], [size])]
             batch = []
             for w, sizes in weights:
-                got, n = propose(np.bincount(sk.of, w, m), x["F"], max(sizes), keep, 4 * each)
+                got, n = propose(np.bincount(sk.of, w, m), x["F"], max(sizes), keep, many)
                 scored += n
                 for size in sizes:
                     taken = 0
                     for _, t in got[size]:
-                        code = {gap: (c := _cond(t, x["atoms"])).code, **sk.code}
+                        c = _cond(simplify(t, x["F"]), x["atoms"])
+                        code = {gap: c.code, **sk.code}
                         key = tuple(sorted(code.items()))
                         if key not in seen and taken < max(1, each // depth):
                             seen.add(key)
-                            if place(spec, code, hardware) == 0:
+                            if not piped or place(spec, code, hardware) == late:
                                 taken += 1
                                 batch.append((c, code))
             top = min((z["proved"] for z in rows), default=np.inf) * per
@@ -264,10 +295,10 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                 g, pick = sk.grid, np.zeros(sk.V.size, dtype=bool)
                 pick[sk.free] = _holds(sk, spec, c, x["consts"])[sk.of]
                 moves = g.choose(pick.reshape(sk.V.shape))
-                _, hi, V = g.solve(moves, sk.V, tol=tol, above=3 * top)
+                _, hi, V = g.solve(moves, sk.V, tol=tol, above=3 * top, most=5000)
                 D = A = None
                 if hi <= 3 * top:
-                    D = g.frequencies(moves, tol=1e-6).ravel()[sk.free]
+                    D = g.frequencies(moves, tol=1e-6, most=5000).ravel()[sk.free]
                     A = (g.after(V, g.to[1]) - g.after(V, g.to[0])).ravel()[sk.free]
                 return {"cond": c, "code": code, "proved": hi / per}, D, A
             for row, D, A in pool.map(run, batch):
@@ -278,6 +309,8 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                     if size not in x["best"] or row["proved"] < x["best"][size]["proved"]:
                         x["best"][size] = dict(row, D=D, A=A)
             x["mix"] = x["mix"][:1] + x["mix"][1:][-20:]
+        if not rows:
+            break
         rows.sort(key=lambda z: (z["proved"], z["cond"].size))
         trace.append({"round": r + 1, "evaluated": len(rows), "scored": scored,
                       "best": rows[0]["proved"], "seconds": round(time.time() - began, 1)})

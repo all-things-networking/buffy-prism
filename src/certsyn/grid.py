@@ -95,9 +95,9 @@ class Grid:
 
     # --- what the program does ----------------------------------------------------------------
 
-    def _values(self, roots, mode: dict, coins: dict) -> dict[int, np.ndarray]:
+    def _values(self, roots, mode: dict, coins: dict, g=None) -> dict[int, np.ndarray]:
         """Every node the roots need, as an array over the lengths (after the arrivals)."""
-        g, val = self.reader.g, {}
+        g, val = g or self.reader.g, {}
         for i in g.below(roots):
             n = g.nodes[i]
             a = [val[x] for x in g.args(i)]
@@ -169,17 +169,18 @@ class Grid:
         self.to = {a: [(rows[0][a, f][0], np.stack([r[a, f][1] for r in rows]))
                        for f in product((False, True), repeat=len(chance))] for a in self.acts}
 
-    def symbol(self, name: str) -> np.ndarray:
+    def symbol(self, name: str, reader: Reader | None = None) -> np.ndarray:
         """A local variable or register of the program in every (mode, lengths after the
-        arrivals). Registers are read as they are at the start of the step."""
-        rd, out = self.reader, []
+        arrivals). Registers are read as they are at the start of the step. `reader` is another
+        version of the program with the same registers, in which the variable is defined."""
+        rd, out = reader or self.reader, []
         for m in self.modes:
-            mode = dict(zip(rd.registers, m))
+            mode = dict(zip(self.reader.registers, m))
             if name in mode:
                 out.append(np.full(self.size, mode[name]))
             else:
                 i = rd.env[name]
-                v = self._values([i], mode, {})[i]
+                v = self._values([i], mode, {}, rd.g)[i]
                 out.append(np.broadcast_to(v, self.shape).astype(int).ravel())
         return np.stack(out)
 

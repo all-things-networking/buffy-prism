@@ -61,6 +61,53 @@ comparisons = 4
 offers = ["flags", "levels", "sums"]
 comparisons = 4
 
+# The third switch, with its decision in a pipeline (src/certsyn/pipeline.py). `pace` stages take
+# as long as one packet time. A program with more stages acts on queue lengths from earlier steps.
+[hardware.pace2]
+offers = ["flags", "levels", "sums"]
+comparisons = 4
+stages = 12
+reads = 4
+registers = 2
+depth = 4
+pace = 2
+
+[hardware.pace3]
+offers = ["flags", "levels", "sums"]
+comparisons = 4
+stages = 12
+reads = 4
+registers = 2
+depth = 4
+pace = 3
+
+[hardware.pace4]
+offers = ["flags", "levels", "sums"]
+comparisons = 4
+stages = 12
+reads = 4
+registers = 2
+depth = 4
+pace = 4
+
+[hardware.pace6]
+offers = ["flags", "levels", "sums"]
+comparisons = 4
+stages = 12
+reads = 4
+registers = 2
+depth = 4
+pace = 6
+
+[hardware.pace9]
+offers = ["flags", "levels", "sums"]
+comparisons = 4
+stages = 12
+reads = 4
+registers = 2
+depth = 4
+pace = 9
+
 [bound]
 fill = { SWITCH = "coin == 1", REMEMBER = "" }
 hole = "ANY"

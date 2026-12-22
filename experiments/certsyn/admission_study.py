@@ -9,6 +9,7 @@ its three losses are proved again on the chain that Buffy builds.
 """
 
 import argparse
+import ast
 import itertools
 import json
 import time
@@ -19,7 +20,7 @@ import numpy as np
 from scipy.optimize import linprog
 
 from certsyn.certify import verify
-from certsyn.guide import _cond, _truth, propose
+from certsyn.guide import _cond, _truth, propose, simplify
 from certsyn.model import build
 from certsyn.shared import PORTS, Shared
 from certsyn.sketch import _python, comparisons, fill, set_constants
@@ -200,16 +201,6 @@ def search(p: Problem, spec, hardware: str, best, log, pool, starts=(), rounds: 
         return ((t[0], spell(t[1], i), spell(t[2], i)) if isinstance(t, tuple)
                 else holds(atoms[i][t], i))
 
-    def simple(t, f):
-        """The tree without parts that change nothing."""
-        while isinstance(t, tuple):
-            part = next((x for x in t[1:] if ((_truth(x, f) > 0) == (_truth(t, f) > 0)).all()),
-                        None)
-            if part is None:
-                return (t[0], simple(t[1], f), simple(t[2], f))
-            t = part
-        return t
-
     def improve(d, now, most=40, many=24):
         """Improve a rule of size d within the limits. Its own values predict, to first order,
         all three losses of every rule. For a range of prices take the best condition of each
@@ -239,7 +230,7 @@ def search(p: Problem, spec, hardware: str, best, log, pool, starts=(), rounds: 
                     op, j = divmod(j - k, k * k)
                     return ("&&", "||")[op], int(j // k), int(j % k)
                 ids = {int(np.argmin(gain[0] + mu @ gain[1:])) for mu in grid}
-                options.append([(gain[:, j], simple(tree(j), f)) for j in ids])
+                options.append([(gain[:, j], simplify(tree(j), f)) for j in ids])
             guess = []
             for c in itertools.product(*([*o, (np.zeros(PORTS), t)]
                                          for o, t in zip(options, now["rule"]))):
@@ -336,13 +327,32 @@ def search(p: Problem, spec, hardware: str, best, log, pool, starts=(), rounds: 
         if stale >= patience or time.time() - t0 > seconds:
             break
     for z in tops.values():
-        z["rule"] = tuple(simple(t, f) for t, f in zip(z["rule"], F))
+        z["rule"] = tuple(simplify(t, f) for t, f in zip(z["rule"], F))
     return {"tops": {d: {"code": code(z["rule"]), "losses": z["losses"].tolist(),
                          "tree": tuple(spell(t, i) for i, t in enumerate(z["rule"])),
                          "ports": [_cond(t, a).code for t, a in zip(z["rule"], atoms)],
                          "proved": p.prove(rule(z["rule"]))} for d, z in sorted(tops.items())},
             "evaluated": rows, "scored": scored, "seconds": round(time.time() - t0, 1),
             "trace": trace}
+
+
+def scaled(p: Problem, ports: list[str], M0: int):
+    """A rule found for a buffer of M0 packets, with its constants scaled to this buffer: a tree
+    per port, with an array over the lengths for every comparison."""
+    mdl = p.model
+
+    def tree(e, names):
+        if isinstance(e, ast.BinOp) and isinstance(e.op, (ast.BitAnd, ast.BitOr)):
+            op = "&&" if isinstance(e.op, ast.BitAnd) else "||"
+            return op, tree(e.left, names), tree(e.right, names)
+        if isinstance(e, ast.Compare) and isinstance(e.comparators[0], ast.Constant):
+            e.comparators[0] = ast.Constant(max(1, round(e.comparators[0].value * p.M / M0)))
+        code = compile(ast.fix_missing_locations(ast.Expression(e)), "rule", "eval")
+        return np.broadcast_to(np.asarray(eval(code, {"__builtins__": {}}, names)), mdl.n)
+    return tuple(tree(ast.parse(_python(c), mode="eval").body,
+                      {"own": mdl.x[i], "s": mdl.total, "M": p.M, "min": np.minimum,
+                       "max": np.maximum, **{f"q{j}": mdl.x[j] for j in range(PORTS)}})
+                 for i, c in enumerate(ports))
 
 
 def on_chain(spec, p: Problem, code: str, ports: list[str], path: Path, note: str) -> dict:
@@ -382,6 +392,10 @@ def main():
         row = done.setdefault(str(M), {})
         known = known_rules(p, say, pool)
         starts = [z.pop("pick") for z in known.values() if z]
+        near = sorted((m for m in done if int(m) != M), key=lambda m: abs(int(m) - M))[:4]
+        for m, hw in itertools.product(near, a.hardware):   # rules of the nearest sizes
+            for z in done[m].get(hw, {"tops": {}})["tops"].values():
+                starts.append(scaled(p, z["ports"], int(m)))
         row |= {"bound": best[0], "prices": best[1].tolist(), "known": known}
         for hw in a.hardware:
             r = row[hw] = search(p, spec, hw, best, say, pool, starts,
