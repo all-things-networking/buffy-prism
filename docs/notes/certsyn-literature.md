@@ -210,7 +210,9 @@ an hour without finishing, past the 120 s time limit.
 - The verifier enumerates the module's reachable state space (built by Storm from the compiled
   JANI). The region-based symbolic encoding (Handelman/Farkas per guard region) is the next step;
   it is what lets certificates scale beyond enumeration and be parametric in a symbolic capacity.
-- Composition of module contracts and network-calculus envelopes is not started.
+- Contracts compose for one case, independent programs that feed one link
+  ([`certsyn-larger-queues.md`](certsyn-larger-queues.md)). Longer paths, feedback and
+  network-calculus envelopes are not covered.
 - Number holes (a threshold, a buffer size, a policy variant) are compile-time constants
   searched by enumeration; probability holes are searched by dual-gradient steps, a local
   method (the joint problem is bilinear and the search can stop at a local optimum).

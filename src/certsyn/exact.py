@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 import subprocess
 import tempfile
@@ -34,7 +35,7 @@ LEAN = REPO_ROOT / "lean"
 def _fraction(x) -> Fraction:
     x = Fraction(str(x))
     y = x.limit_denominator(10**6)
-    if abs(x - y) > Fraction(1, 10**15):
+    if abs(x - y) > abs(x) / 10**15:
         raise ValueError(f"{x} is not next to a simple fraction")
     return y
 
@@ -98,7 +99,12 @@ def program(text: str, reward: str = "all") -> Chain:
 
 def every_program(text: str, hole: str, reward: str = "all") -> Chain:
     """Both moves of every state, from a sketch whose decision is a coin with probability `hole`.
-    The kernels for the hole at 1/2 and 3/4 determine those at 0 and 1."""
+    The kernels for the hole at 1/2 and 3/4 determine those at 0 and 1, because the hole is the
+    probability of one draw and is used nowhere else."""
+    body = re.sub(r"//.*", "", text)
+    used = re.findall(rf"\b{hole}\b", re.sub(rf"const\s+{hole}\s*=[^;]*;", "", body))
+    if len(used) != 1 or not re.search(rf"~\s*bernoulli\(\s*{hole}\s*\)", body):
+        raise ValueError(f"{hole} has to be the probability of one draw, and nothing else")
     (ra, ca, va), (rb, cb, vb) = (_storm(text, {hole: x}, reward) for x in (0.5, 0.75))
     if any((va[v] != vb[v]).any() for v in va):
         raise ValueError("the reachable states depend on the choice's probability")

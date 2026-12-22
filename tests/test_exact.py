@@ -10,7 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from certsyn.exact import Chain, certificate, check, checker, every_program, program  # noqa: E402
+from certsyn.exact import Chain, _fraction, certificate, check, checker, every_program, program  # noqa: E402
 from certsyn.sketch import fill, table_certificates  # noqa: E402
 from certsyn.synth import Spec  # noqa: E402
 
@@ -49,6 +49,22 @@ def test_tampered_files_are_rejected():
         assert "not a switch" in check(TOOL, edited(text, 1, 4, 1))               # a probability
         assert "not a switch" in check(TOOL, edited(text, 1, 3, 10**6))           # a next state
         assert check(TOOL, text[: len(text) // 2]) == ""                          # half a file
+    # A state without a move: no program exists, and any bound would hold for all of none.
+    assert "not a switch" in check(TOOL, "1 1 1\n0\n0\n1\n0\n1000000\n")
+
+
+def test_unsupported_input_is_refused():
+    def refused(f, *a) -> bool:
+        try:
+            f(*a)
+        except ValueError as e:
+            return bool(print("  refused:", e)) or True
+        return False
+    assert refused(_fraction, "1e-16") and refused(_fraction, "0.3333333")
+    assert _fraction("0.30000000000000004") == Fraction(3, 10)
+    text, hole = fill(SMALL, SPEC.bound["fill"]), SPEC.bound["hole"]
+    assert refused(every_program, text.replace(f"bernoulli({hole})", f"bernoulli({hole} * {hole})"),
+                   hole)
 
 
 def test_agrees_with_the_verifier_of_certify():

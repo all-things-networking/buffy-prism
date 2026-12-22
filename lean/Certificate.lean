@@ -166,8 +166,11 @@ def isProper (d : Data) (r : Row) : Bool :=
 
 def positive (d : Data) : Bool := decide (0 < d.den) && decide (0 < d.scale)
 
+/-- Every state has a move. -/
+def canMove (d : Data) : Bool := (List.range d.n).all fun x => (d.moves.getD x []) != []
+
 def allProper (d : Data) : Bool :=
-  d.positive && (List.range d.n).all fun x => (d.moves.getD x []).all d.isProper
+  d.positive && d.canMove && (List.range d.n).all fun x => (d.moves.getD x []).all d.isProper
 
 def checkLow (d : Data) : Bool :=
   let F := fun x => d.low.getD x 0
@@ -203,7 +206,7 @@ variable {d : Data}
 
 theorem pos (h : d.allProper = true) : (0 : Rat) < d.den ∧ (0 : Rat) < d.scale := by
   simp only [allProper, positive, Bool.and_eq_true, decide_eq_true_eq] at h
-  exact ⟨by exact_mod_cast h.1.1, by exact_mod_cast h.1.2⟩
+  exact ⟨by exact_mod_cast h.1.1.1, by exact_mod_cast h.1.1.2⟩
 
 theorem isSwitch (h : d.allProper = true) : ∀ x < d.n, ∀ m ∈ d.switch x, Proper d.n m := by
   intro x hx m hm
@@ -230,6 +233,16 @@ theorem isSwitch (h : d.allProper = true) : ∀ x < d.n, ∀ m ∈ d.switch x, P
     rw [e]
     have : (((d.den : Nat) : Int) : Rat) = (d.den : Rat) := Rat.intCast_natCast _
     grind
+
+/-- There are programs: each state has a move, so `certified` never speaks about nothing. -/
+theorem some_program (h : d.allProper = true) (k x : Nat) (hx : x < d.n) :
+    ∃ t, Can d.switch k x t := by
+  refine ⟨_, total_can (act := fun _ => 0) (isSwitch h) (fun y hy => ?_) k x hx⟩
+  simp only [allProper, canMove, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
+  have := h.1.2 y hy
+  cases e : d.moves.getD y [] with
+  | nil => simp [e] at this
+  | cons r _ => exact ⟨d.move r, by simp [switch, e]⟩
 
 /-- What a passed check means. The constant `B` does not depend on the number `k` of transitions, so
 the average cost per transition of the program is at most `most / (den * scale) + B / k`, and that

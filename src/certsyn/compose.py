@@ -13,8 +13,10 @@ with b > 0 means that some S_n is at least b, so some n has S_n >= b > S_(n-1). 
 
     max_n P(S_n >= b)  <=  P(q >= b)  <=  sum_n P(S_n >= b > S_(n-1)).
 
-The programs are independent, so the law of S_n is a convolution of one law per program. The
-second event also depends on the packets sent in the oldest step of the window, because
+The programs are independent, so the law of S_n is a convolution of one law per program. In the
+long run each program is in its stationary distribution, wherever it started, unless its chain has a
+period. A program with a period, such as one that sends in every second step of a clock, is
+rejected: programs that share a clock can take turns, or all send at once. The second event also depends on the packets sent in the oldest step of the window, because
 S_n - S_(n-1) is that step's arrivals minus the rate. The contract of a program is therefore
 
   `Module.windows`   the joint law of the packets sent in n steps and in the first of them, for
@@ -31,27 +33,51 @@ from math import comb, exp, log
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.csgraph import breadth_first_order
 from scipy.sparse.linalg import splu
 
 EPS = np.finfo(float).eps
 
 
-def merge(P: sp.csr_matrix, label: np.ndarray) -> np.ndarray:
-    """The coarsest partition that refines `label` and gives equal states equal probabilities of
-    moving into every class. States of one class cannot be told apart by their future labels."""
-    rng, part = np.random.default_rng(0), np.unique(label, return_inverse=True)[1]
+def merge(P: sp.csr_matrix, label: np.ndarray) -> tuple[np.ndarray, float]:
+    """A partition that refines `label` and gives equal states equal probabilities of moving into
+    every class, so that the future labels of states in one class have the same law. Also the
+    largest relative difference between such probabilities, which is a rounding error."""
+    part = np.unique(label, return_inverse=True)[1].ravel()
     while True:
-        # Equal sums over random weights per class: equal rows, except with probability zero.
-        mark = np.round(P @ rng.random((part.max() + 1, 2))[part], 9)
-        new = np.unique(np.column_stack([part, mark]), axis=0, return_inverse=True)[1].ravel()
+        into = P @ sp.csr_matrix((np.ones(len(part)), (np.arange(len(part)), part)))
+        into.sort_indices()
+        # Rows whose entries agree to about nine digits get equal marks.
+        entry = np.stack([into.indices, np.round(np.log(into.data) * 1e9)], axis=1)
+        kinds = np.unique(entry, axis=0, return_inverse=True)[1].ravel()
+        marks = np.random.default_rng(0).integers(0, 2**63, (kinds.max() + 1, 2), dtype=np.uint64)
+        sums = np.stack([np.add.reduceat(marks[kinds, c], into.indptr[:-1]) for c in (0, 1)], axis=1)
+        _, new = np.unique(np.column_stack([part.astype(np.uint64), sums]), axis=0,
+                           return_inverse=True)
         if new.max() == part.max():
             break
-        part = new
-    into = P @ sp.csr_matrix((np.ones(len(part)), (np.arange(len(part)), part)))
+        part = new.ravel()
     one = np.unique(part, return_index=True)[1]
-    if abs(into - into[one][part]).max() > 1e-13:
+    same = into[one][part]
+    same.sort_indices()
+    if (same.indptr != into.indptr).any() or (same.indices != into.indices).any():
         raise ValueError("the merged states differ")
-    return part
+    apart = float(abs(same.data / into.data - 1).max())
+    if apart > 1e-12:
+        raise ValueError("the merged states differ")
+    return part, apart
+
+
+def period(P: sp.csr_matrix, state: int) -> int:
+    """The period of the chain, from the distances to `state`, which it visits again and again."""
+    order, back = breadth_first_order(P, state)
+    far = np.full(P.shape[0], -1)
+    far[state] = 0
+    for s in order[1:]:
+        far[s] = far[back[s]] + 1
+    E = P.tocoo()
+    seen = far[E.row] >= 0
+    return int(np.gcd.reduce(np.abs(far[E.row] + 1 - far[E.col])[seen]))
 
 
 class Module:
@@ -60,13 +86,17 @@ class Module:
 
     def __init__(self, P, sent):
         P, sent = sp.csr_matrix(P), np.asarray(sent, dtype=int)
-        self.part = merge(P, sent)
+        P.eliminate_zeros()
+        self.part, self.apart = merge(P, sent)
         one = np.unique(self.part, return_index=True)[1]
         self.P = (P @ sp.csr_matrix((np.ones(len(sent)), (np.arange(len(sent)), self.part))))[one]
         self.P.sort_indices()
         self.sent = sent[one]
         self.n, self.most = len(self.sent), int(self.sent.max())
-        self.pi = self._stationary()
+        # Probabilities that differ by a factor of up to 1 + apart change every entry of the
+        # stationary distribution by a factor of at most (1 + apart)^(2 n), and so `slip` per step.
+        self.slip = self.apart + (self.n + 9) * EPS
+        self.pi = self._stationary() * (1 + 3 * self.n * self.apart)
         self._windows, self._growth, self._beyond = None, {}, {}
 
     def _stationary(self) -> np.ndarray:
@@ -81,6 +111,8 @@ class Module:
         for _ in range(500):
             x = (x + T @ x) / 2
         zero = int(x.argmax())
+        if (d := period(self.P, zero)) > 1:
+            raise ValueError(f"the program has a period of {d} steps")
         rest = np.flatnonzero(np.arange(self.n) != zero)
         R = self.P[rest][:, rest].T.tocsc()
         first = np.asarray(self.P[zero, rest].todense()).ravel()
@@ -115,7 +147,7 @@ class Module:
                     for j, r in enumerate(rows):
                         V[r, :, :j] = 0.0
                         V[r, :, j:j + top] = U[r]
-            self._windows = out * (1 + 40 * horizon * (self.n + 9) * EPS)
+            self._windows = out * (1 + 40 * horizon * self.slip)
         return self._windows[:horizon]
 
     def growth(self, theta: float) -> tuple[float, np.ndarray]:
@@ -130,7 +162,9 @@ class Module:
                     break
                 G = new / new.max()
             G = G / G.min()
-            m = float((A @ G / G).max()) * (1 + (self.n + 9) * EPS)
+            m = float((A @ G / G).max()) * (1 + 2 * self.slip)
+            if not (np.isfinite(m) and np.isfinite(G).all()):
+                raise OverflowError("theta is too large for this program")
             self._growth[theta] = log(m), G
         return self._growth[theta]
 
@@ -145,7 +179,7 @@ class Module:
             for _ in range(horizon - 1):
                 y = into @ y
                 size, y = size + log(y.sum()), y / y.sum()
-            x = size + log(float(y @ G)) + 4 * horizon * (self.n + 9) * EPS
+            x = size + log(float(y @ G)) + 4 * horizon * self.slip
             self._beyond[key] = x, m
         return self._beyond[key]
 
@@ -169,20 +203,23 @@ class Link:
         horizon, theta = self.horizon, self._theta()
         self.high, self.low = np.zeros(most + 1), np.zeros(most + 1)
         top = sum(n * a.most for a, n in modules)
-        extra = sum(n * max(a.pi.sum() - 1, 0) for a, n in modules)      # the bounds on pi
         for n in range(1, horizon + 1):
             size = 2 ** int(np.ceil(np.log2(top * n + 2)))
             total, law, room = self._law(n, theta, size)
             above = np.append(total[::-1].cumsum()[::-1], 0.0)
             start = np.minimum(b + rate * n, size)
+            # The laws of the contracts are upper bounds, with a total above 1.
+            extra = np.prod([a.windows(horizon)[n - 1].sum() ** m for a, m in modules]) - 1
             slack = np.exp(np.minimum(room - theta * (b + rate * n), 700)) / (1 - exp(-theta))
-            self.low = np.maximum(self.low, above[start] * (1 - size * EPS) - slack - extra)
+            self.low = np.maximum(self.low, above[start] * (1 - size * EPS) - slack - max(extra, 0))
             for D, row in enumerate(law, rate + 1):             # b <= S_n < b + D - rate
                 c = np.append(row[::-1].cumsum()[::-1], 0.0)
                 self.high += c[start] - c[np.minimum(start + D - rate, size)] + \
                     2 * size * EPS * c[start] + slack
         self.high += self._beyond(b, horizon)
         self.high[0] = self.low[0] = 1.0
+        if not (np.isfinite(self.high).all() and np.isfinite(self.low).all()):
+            raise OverflowError("no bound within the range of the numbers")
         self.high = np.minimum(self.high, 1.0)
 
     def _theta(self) -> float:
@@ -203,9 +240,14 @@ class Link:
         Z, scale = np.ones((1, size // 2 + 1), complex), 0.0
         for a, count in self.modules:
             f = a.windows(self.horizon)[n - 1][:, :n * a.most + 1]
-            f = f * np.exp(theta * np.arange(f.shape[1]))
+            y, some = theta * np.arange(f.shape[1]), f.sum(axis=0)
+            with np.errstate(divide="ignore"):
+                at = int((np.log(some) + y).argmax())
+            half = np.exp(np.where(some > 0, y - y[at], 0.0) / 2)      # the square can overflow
+            f = f * half * half
             weight = f.sum()
-            h, scale = np.fft.rfft(f / weight, size, axis=1), scale + count * log(weight)
+            h = np.fft.rfft(f / weight, size, axis=1)
+            scale += count * (log(weight) + y[at])
             if len(h) == 2:                            # a power of h[0] + h[1] x
                 up = [np.ones_like(h)]
                 for _ in range(count):
@@ -238,7 +280,7 @@ class Link:
             m = exp(min(sum(n * m for (_, m), n in parts) - theta * self.rate, 1))
             if m < 1 - 1e-9:
                 x = sum(n * x for (x, _), n in parts) - theta * (self.rate * horizon + b)
-                best = np.minimum(best, np.exp(np.minimum(x, 0)) * (1 if first else m) / (1 - m)
+                best = np.minimum(best, np.exp(np.minimum(x, 700)) * (1 if first else m) / (1 - m)
                                   * (1 + 1e-9))
         return best
 
@@ -251,3 +293,21 @@ class Link:
         """Proved: P(q >= b) > chance for every smaller b > 0."""
         ok = self.low <= chance
         return int(ok.argmax()) if ok.any() else len(ok)
+
+
+def least(sends, rate: int, chance: float) -> int:
+    """No independent programs without a common clock need less buffer than this at a link of `rate`
+    packets per step.
+
+    `sends[i]` is a lower bound on the packets per step that program i sends on average. Each one
+    sends at most one per step. If its chain has no period, it sends in a given step with probability
+    at least sends[i] in the long run, independently of the others. If m programs send in the same
+    step, at least m - rate packets wait at its end, whatever the programs are."""
+    law = np.ones(1)
+    for p in sends:
+        law = np.convolve(law, [1 - p, p])
+    tail = law[::-1].cumsum()[::-1] * (1 - 1e-9)      # more than covers the rounding
+    b = 1
+    while rate + b < len(tail) and tail[rate + b] > chance:
+        b += 1
+    return b

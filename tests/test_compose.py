@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "certsyn")]
 
 from certsyn.analysis import stationary  # noqa: E402
-from certsyn.compose import Link, Module  # noqa: E402
+from certsyn.compose import Link, Module, least  # noqa: E402
 from certsyn.model import build  # noqa: E402
 
 MODEL = ROOT / "experiments" / "certsyn" / "models" / "edge.buffy"
@@ -120,6 +120,73 @@ def test_program_with_a_register():
     assert m.n < k.n / 2
     assert (link.low[1:15] <= exact[1:15]).all() and (link.high[1:15] >= exact[1:15]).all()
     assert (link.high[1:15] < 2 * exact[1:15]).all()
+
+
+def test_no_program_needs_less_than_the_lower_bound():
+    """`least` against the binomial tail, and against the buffers that programs are proved to need."""
+    from math import comb
+    p, n, rate = 0.5 * (1 - 1e-5), 16, 10
+    tail = [sum(comb(n, m) * p ** m * (1 - p) ** (n - m) for m in range(rate + b, n + 1))
+            for b in range(1, n - rate + 2)]
+    b = least([p] * n, rate, 1e-6)
+    assert b == 7 and tail[b - 2] > 1e-6 >= tail[b - 1]
+    for condition in ("true", "backlog-p(ib0) >= 6 || backlog-p(ib1) < 6"):
+        m, _ = edge(condition, 40)
+        sends = float(m.pi @ (m.sent > 0)) * (1 - 1e-6)
+        for n, rate in ((4, 3), (8, 5), (8, 6)):
+            link = Link([(m, n)], rate, most=60)
+            low = least([sends] * n, rate, 1e-4)
+            print(f"  {n} switches, rate {rate}: every program at least {low}, this one at least "
+                  f"{link.needed(1e-4)}, enough {link.buffer(1e-4)}")
+            assert low <= link.buffer(1e-4)
+
+
+def refused(kind, make) -> bool:
+    try:
+        make()
+    except kind as e:
+        print(f"  refused: {e}")
+        return True
+    return False
+
+
+def test_programs_with_a_clock_are_refused():
+    """Programs that share a clock are not independent in the long run: four that send in the same
+    steps overload a link that they would hardly fill at independent times."""
+    P = np.array([[0, 0, 1], [0, 0, 1], [0.6, 0.4, 0]])
+    assert refused(ValueError, lambda: Module(P, [1, 0, 0]))
+    assert Module(0.999 * P + 0.001 * np.eye(3), [1, 0, 0]).n == 3
+
+
+def cycle(length: int, busy: int, packets: int) -> tuple[np.ndarray, np.ndarray]:
+    """Send `packets` in each of `busy` steps of a cycle, which sometimes takes one step more."""
+    P, sent = np.zeros((length + 1, length + 1)), np.zeros(length + 1, int)
+    P[np.arange(length - 1), np.arange(1, length)] = 1
+    P[length - 1, [0, length]] = 0.5
+    P[length, 0] = 1
+    sent[:busy] = packets
+    return P, sent
+
+
+def test_short_horizons_and_long_bursts():
+    m = Module(*cycle(60, 10, 12))
+    q = np.append(4 * np.arange(1, 11), [32, 24, 16, 8])      # the queue empties in every cycle
+    exact = np.array([1.0] + [(q >= b).sum() / 60.5 for b in range(1, 61)])
+    for horizon in (1, 5, 10, 80):
+        link = Link([(m, 1)], 8, most=60, horizon=horizon)
+        assert (link.high[1:41] >= exact[1:41] * (1 - 1e-9)).all()
+        assert (link.low[1:41] <= exact[1:41] * (1 + 1e-9)).all()
+
+
+def test_rare_packets():
+    """Large tilts and windows stay within the range of the numbers."""
+    m = Module([[0.999, 0.001], [0.999, 0.001]], [0, 10])
+    link, exact = Link([(m, 1)], 5, most=20), tails([m], 5, 400)
+    assert (link.low[1:] <= exact[1:21] * (1 + 1e-9)).all()
+    assert (link.high[1:] >= exact[1:21] * (1 - 1e-9)).all() and link.buffer(0.5) == 1
+    # A state that differs from another one only by a tiny chance of a burst is not merged with it.
+    m = Module([[0.5, 0.5, 0], [0.5, 0.5 - 5e-14, 5e-14], [0.5, 0.5, 0]], [0, 0, 2])
+    assert m.n == 3 and Link([(m, 1)], 1, most=5, horizon=60).high[1] >= 2.5e-14
 
 
 def test_queue_recursion_by_simulation():

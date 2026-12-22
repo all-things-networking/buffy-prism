@@ -495,20 +495,24 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth experiments/certsyn/sched2.toml
 | [`certify.py`](../../src/certsyn/certify.py) | the checker, the LP, scaling and fallbacks, decay-rate search |
 | [`synth.py`](../../src/certsyn/synth.py) | specifications, per-candidate evaluation, hole search |
 | [`analysis.py`](../../src/certsyn/analysis.py) | exact stationary distribution and simulation (for comparison only, never used by certificates) |
+| [`factored.py`](../../src/certsyn/factored.py) | templates of a fixed size for crossbars with large queues, checked without a list of states |
+| [`ports.py`](../../src/certsyn/ports.py) | certificates for shared buffers with many ports, checked by dynamic programming |
 | [`g1_gate.py`](../../experiments/certsyn/g1_gate.py) | the G1 experiment |
 | [`figures.py`](../../experiments/certsyn/figures.py) | the figures in this note |
 
 ## 10. What the template approach does not cover yet
 
-- **The checker enumerates states.** It evaluates the residual at every reachable state. The
+- **The general checker enumerates states.** It evaluates the residual at every reachable state. The
   templates are piecewise exponential-polynomial over guard regions, which is what a symbolic
   check per region (and a capacity B left as a parameter) would need, but that check is not
-  built.
+  built. Two special forms have a checker without a list of states, described in
+  [`certsyn-larger-queues.md`](certsyn-larger-queues.md).
 - **Number holes are searched on a grid,** one coordinate at a time. Holes and template weights
   are not optimised jointly. Holes filled with code are described in
   [`certsyn-code-holes.md`](certsyn-code-holes.md).
-- **One module at a time.** Certificates bound stationary quantities of one module; composing
-  module contracts into network-level bounds is the next stage of the proposal.
+- **One module at a time.** A template certificate bounds stationary quantities of one module.
+  Contracts for several programs that share a link are described in
+  [`certsyn-larger-queues.md`](certsyn-larger-queues.md) and do not use templates.
 
 To regenerate the figures:
 

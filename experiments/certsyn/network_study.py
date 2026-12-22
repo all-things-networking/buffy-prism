@@ -21,7 +21,7 @@ from large_search import RESULTS, say
 from scipy.sparse.linalg import splu
 
 from certsyn.certify import verify
-from certsyn.compose import Link, Module
+from certsyn.compose import Link, Module, least
 from certsyn.model import build
 
 MODEL = RESULTS.parent / "models" / "edge.buffy"
@@ -121,6 +121,13 @@ def _numpy(code: str) -> str:
     return code
 
 
+def bounds(a) -> dict:
+    """The buffer that independent programs need at least, for every program within the limits."""
+    sends = RATES["drops0"] * (1 - LOSS)
+    return {str(n): least([sends] * n, a.rate * n // a.switches, CHANCE)
+            for n in sorted({a.switches, *a.more}) if a.rate * n % a.switches == 0}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--switches", type=int, default=8)
@@ -187,6 +194,7 @@ def main():
     link = Link([(m, a.switches // 2) for m in parts], a.rate, most=120)
     rows["mixed"] = {"buffer": link.buffer(CHANCE), "needed": link.needed(CHANCE)}
     say(f"  half of the switches with each program: {rows['mixed']}")
+    rows["least"] = bounds(a)
     text = MODEL.read_text().replace("??SEE", written(best[0]["code"]))
     (RESULTS / f"edge_{a.switches}x{a.rate}.buffy").write_text(
         f"// Written by certsyn from {MODEL.name} for {a.switches} switches that share a link of "
