@@ -504,8 +504,9 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth experiments/certsyn/sched2.toml
   templates are piecewise exponential-polynomial over guard regions, which is what a symbolic
   check per region (and a capacity B left as a parameter) would need, but that check is not
   built.
-- **Holes are searched on a grid,** one coordinate at a time. Holes and template weights are
-  not optimised jointly.
+- **Number holes are searched on a grid,** one coordinate at a time. Holes and template weights
+  are not optimised jointly. Holes filled with code are described in
+  [`certsyn-code-holes.md`](certsyn-code-holes.md).
 - **One module at a time.** Certificates bound stationary quantities of one module; composing
   module contracts into network-level bounds is the next stage of the proposal.
 

@@ -211,6 +211,8 @@ an hour without finishing, past the 120 s time limit.
   JANI). The region-based symbolic encoding (Handelman/Farkas per guard region) is the next step;
   it is what lets certificates scale beyond enumeration and be parametric in a symbolic capacity.
 - Composition of module contracts and network-calculus envelopes is not started.
-- Discrete holes (a threshold, a buffer size, a policy variant) are compile-time constants
+- Number holes (a threshold, a buffer size, a policy variant) are compile-time constants
   searched by enumeration; probability holes are searched by dual-gradient steps, a local
   method (the joint problem is bilinear and the search can stop at a local optimum).
+- Code holes ([`certsyn-code-holes.md`](certsyn-code-holes.md)) are conditions from a grammar and
+  register updates from a list. Loops and new state are not synthesised.

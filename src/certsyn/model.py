@@ -71,8 +71,10 @@ class Kernel:
         return self.ranges[key][1]
 
 
-def compile_buffy(src: Path, consts: dict | None, out: Path) -> Path:
+def compile_buffy(src: Path, consts: dict | None, out: Path, staged: bool = False) -> Path:
     cmd = [str(find_compiler()), str(src), "--target", "jani", "-o", str(out)]
+    if staged:                    # arrivals as separate transitions (bound.py)
+        cmd.append("--staged")
     for k, v in (consts or {}).items():
         cmd += ["-D", f"{k}={v}"]
     res = subprocess.run(cmd, capture_output=True, text=True)
@@ -145,7 +147,8 @@ def load_jani(path: Path, consts: dict | None = None) -> Kernel:
                   rewards=rewards, initial=initial, consts=dict(consts or {}))
 
 
-def build(src: str | Path, consts: dict | None = None, workdir: Path | None = None) -> Kernel:
+def build(src: str | Path, consts: dict | None = None, workdir: Path | None = None,
+          staged: bool = False) -> Kernel:
     """Compile a Buffy program with the given constants and build its kernel. The JANI file
     is kept in `workdir` if one is given, else written to a temporary folder and removed."""
     src = Path(src)
@@ -153,7 +156,7 @@ def build(src: str | Path, consts: dict | None = None, workdir: Path | None = No
     tmp.mkdir(parents=True, exist_ok=True)
     tag = "_".join(f"{k}{v}" for k, v in sorted((consts or {}).items())) or "base"
     try:
-        jani = compile_buffy(src, consts, tmp / f"{src.stem}_{tag}.jani")
+        jani = compile_buffy(src, consts, tmp / f"{src.stem}_{tag}.jani", staged)
         k = load_jani(jani, consts)
     finally:
         if workdir is None:

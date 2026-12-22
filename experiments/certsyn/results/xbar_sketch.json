@@ -1,0 +1,312 @@
+{
+ "spec": "xbar_sketch",
+ "objective": "loss",
+ "bound": {
+  "bound": 0.02138317227808076,
+  "weight": 0.0,
+  "states": 36408,
+  "stages": 6,
+  "seconds": 3.0
+ },
+ "hardware": {
+  "lengths": {
+   "code": {
+    "SWITCH": "((mine < 1) && (other > 1)) || (mine + 3 < other)",
+    "REMEMBER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "((mine < 1) && (other > 1)) || (mine + 3 < other)",
+    "state": null,
+    "reads": [
+     "mine",
+     "other"
+    ],
+    "size": 13,
+    "parts": [
+     [
+      "{mine} < {k}",
+      1
+     ],
+     [
+      "{other} > {k}",
+      1
+     ],
+     [
+      "{mine} + {k} < {other}",
+      3
+     ]
+    ],
+    "ops": [
+     "&&",
+     "||"
+    ]
+   },
+   "programs": 1145,
+   "errors": [],
+   "seconds": 281.4,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 55,
+     "best": 0.028009346817136713,
+     "seconds": 10.9
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 540,
+     "best": 0.026366362462464224,
+     "seconds": 150.7
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 550,
+     "best": 0.024740926451838403,
+     "seconds": 281.0
+    }
+   ],
+   "finished": {
+    "states": 1176,
+    "proved": {
+     "loss": 0.024740926451838403
+    },
+    "computed": {
+     "loss": 0.024740926451805024
+    }
+   },
+   "over_bound": 1.1570278782816326,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "((mine < 1) && (other > 1)) || (mine + 3 < other)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.024740926451838403
+    },
+    {
+     "code": {
+      "SWITCH": "((mine < 1) || (mine + 3 < other)) && (other > 1)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.024740926451838403
+    },
+    {
+     "code": {
+      "SWITCH": "((mine < 1) || (mine + 3 < other)) && (mine + 1 < other)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.024740926451838403
+    },
+    {
+     "code": {
+      "SWITCH": "((mine < 1) || (mine + 3 < other)) && (other > 0)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.024956660362932547
+    },
+    {
+     "code": {
+      "SWITCH": "((mine < 1) || (mine + 3 < other)) && (otherq > 0)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.024956660362932547
+    }
+   ]
+  },
+  "flags": {
+   "code": {
+    "SWITCH": "(mineq < 1) && (otherq > 0)",
+    "REMEMBER": ""
+   },
+   "H": {},
+   "cond": {
+    "code": "(mineq < 1) && (otherq > 0)",
+    "state": null,
+    "reads": [
+     "mineq",
+     "otherq"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{mineq} < {k}",
+      1
+     ],
+     [
+      "{otherq} > {k}",
+      0
+     ]
+    ],
+    "ops": [
+     "&&"
+    ]
+   },
+   "programs": 612,
+   "errors": [],
+   "seconds": 201.6,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 34,
+     "best": 0.028009346817136713,
+     "seconds": 10.2
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 282,
+     "best": 0.026497451000205348,
+     "seconds": 103.7
+    },
+    {
+     "step": "3 comparisons",
+     "programs": 296,
+     "best": 0.026497451000205348,
+     "seconds": 201.4
+    }
+   ],
+   "finished": {
+    "states": 564,
+    "proved": {
+     "loss": 0.026497451000205348
+    },
+    "computed": {
+     "loss": 0.026497451000147703
+    }
+   },
+   "over_bound": 1.2391730588714884,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "(mineq < 1) && (otherq > 0)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (mineq < 1)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (mineq < 2)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (otherq > 0)",
+      "REMEMBER": ""
+     },
+     "H": {},
+     "value": 0.026497451000205348
+    },
+    {
+     "code": {
+      "SWITCH": "((mineq < 1) && (otherq > 0)) && (reg >= 1)",
+      "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.02649745100020963
+    }
+   ]
+  },
+  "blind": {
+   "code": {
+    "SWITCH": "reg + 2 * cfg >= 5",
+    "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+   },
+   "H": {},
+   "cond": {
+    "code": "reg + 2 * cfg >= 5",
+    "state": null,
+    "reads": [
+     "cfg",
+     "reg"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{reg} + 2 * {cfg} >= {k}",
+      5
+     ]
+    ],
+    "ops": []
+   },
+   "programs": 15,
+   "errors": [],
+   "seconds": 14.7,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 15,
+     "best": 0.059226317433231895,
+     "seconds": 14.5
+    }
+   ],
+   "finished": {
+    "states": 5700,
+    "proved": {
+     "loss": 0.059226317433231895
+    },
+    "computed": {
+     "loss": 0.0592263174331427
+    }
+   },
+   "over_bound": 2.769762908094932,
+   "runners_up": [
+    {
+     "code": {
+      "SWITCH": "reg + 2 * cfg >= 5",
+      "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.059226317433231895
+    },
+    {
+     "code": {
+      "SWITCH": "reg + 2 * cfg >= 4",
+      "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.059383210354341937
+    },
+    {
+     "code": {
+      "SWITCH": "reg + 2 * cfg >= 6",
+      "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.06253901684560546
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= 4",
+      "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.08171960270626509
+    },
+    {
+     "code": {
+      "SWITCH": "reg >= 5",
+      "REMEMBER": "reg = reg < R ? reg + 1 : R;"
+     },
+     "H": {},
+     "value": 0.08343263349254972
+    }
+   ]
+  }
+ }
+}

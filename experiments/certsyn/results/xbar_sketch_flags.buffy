@@ -1,0 +1,56 @@
+// Written by certsyn from xbar_sketch.buffy for the hardware "flags" of xbar_sketch.toml.
+
+const B = 4;        // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 6;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..D - 1> wait = 0;
+    global int<0..R> reg = 0;
+    local int coin;
+    local int mine;        // packets the connection in use can send
+    local int other;       // packets the other connection could send
+    local int mineq;       // how many of its two queues are non-empty (request bits)
+    local int otherq;
+    coin ~ bernoulli(ANY);
+    mine = cfg == 0 ? backlog-p(v00) + backlog-p(v11) : backlog-p(v01) + backlog-p(v10);
+    other = cfg == 0 ? backlog-p(v01) + backlog-p(v10) : backlog-p(v00) + backlog-p(v11);
+    mineq = cfg == 0 ? (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0)
+                     : (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0);
+    otherq = cfg == 0 ? (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0)
+                      : (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0);
+    if (wait > 0) {
+        wait = wait - 1;
+    } else if ((mineq < 1) && (otherq > 0)) {
+        cfg = 1 - cfg;
+        wait = D - 1;
+        reg = 0;
+    } else {
+        if (cfg == 0) {
+            move-p(v00, out0, 1);
+            move-p(v11, out1, 1);
+        } else {
+            move-p(v01, out1, 1);
+            move-p(v10, out0, 1);
+        }
+    }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.85, 2: 0.15};
+    traffic xbar.v11 ~ bernoulli(0.25);
+    traffic xbar.v01 ~ bernoulli(0.15);
+    traffic xbar.v10 ~ {0: 0.95, 2: 0.05};
+}
+
+reward d00: drops-p(xbar.v00);
+reward d11: drops-p(xbar.v11);
+reward d01: drops-p(xbar.v01);
+reward d10: drops-p(xbar.v10);
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

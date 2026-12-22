@@ -1,0 +1,68 @@
+// A 2x2 crossbar with two gaps in its code. Four input queues v<i><j> hold packets from input i
+// to output j. The crossbar connects the inputs to the outputs in one of two ways, "straight"
+// (0->0, 1->1) or "crossed" (0->1, 1->0), so each output gets at most one packet per step.
+// Changing the connection takes D steps, and nothing is sent during them (as in optical and
+// other slow-to-reconfigure switches). The register cfg remembers the connection in use, wait
+// counts down a change, and reg is one spare register the program may use.
+//
+// certsyn fills two gaps from the grammar in xbar_sketch.toml:
+//   ??SWITCH    the condition for changing the connection
+//   ??REMEMBER  the statement that updates reg after a step that sends
+// The [hardware] tables of the spec say what each kind of switch lets the condition read.
+// This file compiles only once the gaps are filled.
+
+const B = 4;        // packets per input queue
+const D = 2;        // steps lost per change of connection
+const R = 6;        // largest value of reg
+const ANY = 0;      // used only by the lower bound over all programs (certsyn.bound)
+
+xbar(buffer v00, buffer v11, buffer v01, buffer v10, buffer out0, buffer out1) {
+    global int<0..1> cfg = 0;
+    global int<0..D - 1> wait = 0;
+    global int<0..R> reg = 0;
+    local int coin;
+    local int mine;        // packets the connection in use can send
+    local int other;       // packets the other connection could send
+    local int mineq;       // how many of its two queues are non-empty (request bits)
+    local int otherq;
+    coin ~ bernoulli(ANY);
+    mine = cfg == 0 ? backlog-p(v00) + backlog-p(v11) : backlog-p(v01) + backlog-p(v10);
+    other = cfg == 0 ? backlog-p(v01) + backlog-p(v10) : backlog-p(v00) + backlog-p(v11);
+    mineq = cfg == 0 ? (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0)
+                     : (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0);
+    otherq = cfg == 0 ? (backlog-p(v01) > 0 ? 1 : 0) + (backlog-p(v10) > 0 ? 1 : 0)
+                      : (backlog-p(v00) > 0 ? 1 : 0) + (backlog-p(v11) > 0 ? 1 : 0);
+    if (wait > 0) {
+        wait = wait - 1;
+    } else if (??SWITCH) {
+        cfg = 1 - cfg;
+        wait = D - 1;
+        reg = 0;
+    } else {
+        if (cfg == 0) {
+            move-p(v00, out0, 1);
+            move-p(v11, out1, 1);
+        } else {
+            move-p(v01, out1, 1);
+            move-p(v10, out0, 1);
+        }
+        ??REMEMBER
+    }
+}
+
+network {
+    capacity xbar.v00 = B;
+    capacity xbar.v11 = B;
+    capacity xbar.v01 = B;
+    capacity xbar.v10 = B;
+    traffic xbar.v00 ~ {0: 0.85, 2: 0.15};
+    traffic xbar.v11 ~ bernoulli(0.25);
+    traffic xbar.v01 ~ bernoulli(0.15);
+    traffic xbar.v10 ~ {0: 0.95, 2: 0.05};
+}
+
+reward d00: drops-p(xbar.v00);
+reward d11: drops-p(xbar.v11);
+reward d01: drops-p(xbar.v01);
+reward d10: drops-p(xbar.v10);
+reward all: drops-p(xbar.v00) + drops-p(xbar.v11) + drops-p(xbar.v01) + drops-p(xbar.v10);

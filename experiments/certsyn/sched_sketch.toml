@@ -1,0 +1,84 @@
+# certsyn specification for models/sched_sketch.buffy, a scheduler with a missing condition.
+# Same traffic, requirements and objective as sched3.toml.
+
+program = "models/sched_sketch.buffy"
+
+[policy]
+holes = ["PT", "PF"]           # probability of serving flow 0 where ??SEE holds / fails
+starts = [[0.75, 0.75], [1.0, 0.5], [0.5, 1.0]]
+
+# What the condition may read: the Buffy text, the state variable behind it (for the template's
+# regions), and the class of hardware access it needs.
+[symbols]
+q0 = { code = "backlog-p(ib0)", state = "sched_ib0", reads = "lengths" }
+q1 = { code = "backlog-p(ib1)", state = "sched_ib1", reads = "lengths" }
+
+# The grammar of ??SEE. Each form is tried with every k in [from, to, step], then with k near
+# the best one of each form, then in pairs.
+[gap.SEE]
+forms = [
+    { text = "{q0} < {k}", k = [4, 36, 4] },
+    { text = "{q1} < {k}", k = [4, 36, 4] },
+    { text = "{q0} >= {k}", k = [4, 36, 4] },      # with q1 < k in a pair: q0 long or q1 short
+    { text = "{q0} + {q1} < {k}", k = [4, 76, 4], needs = "adder" },
+    { text = "{q1} < {q0} + {k}", k = [0, 36, 4], needs = "adder" },
+    { text = "{q1} < 2 * {q0} + {k}", k = [0, 36, 4], needs = "adder" },
+    { text = "2 * {q1} < {q0} + {k}", k = [0, 76, 4], needs = "adder" },
+]
+refine = [2, 1]
+depth = 2
+beam = 4
+tie = 0.01                     # keep the smallest condition within 1% of the best
+
+# Two kinds of scheduler hardware. "thresholds" compares each queue with constants only, as a
+# switch with per-queue marking thresholds does. "adder" can also compare the queues with each
+# other.
+[hardware.adder]
+offers = ["lengths", "adder"]
+comparisons = 2
+
+[hardware.thresholds]
+offers = ["lengths"]
+comparisons = 2
+
+[bound]                        # the free decision for the lower bound over all programs
+fill = { SEE = "true" }
+hole = "PT"
+binding = "loss1"
+
+[template]
+queues = ["sched_ib0", "sched_ib1"]
+modes = ["on"]                 # the filled condition is added as a mode, so the certificate
+thetas = [0.05, 0.3, 1.0]      # has separate pieces where it holds and where it fails
+proof = { loss0 = [0.3], loss1 = [0.2, 0.26, 0.32], tail0 = [0.6, 0.7, 0.85] }   # decay rates
+
+[[cost]]
+name = "loss0"
+reward = "drops0"
+queue = "sched_ib0"
+per = 0.5
+
+[[cost]]
+name = "loss1"
+reward = "drops1"
+queue = "sched_ib1"
+per = 0.35
+
+[[cost]]
+name = "tail0"
+tail = "sched_ib0"
+at = 20
+
+[[require]]
+cost = "loss0"
+max = 1e-5
+
+[[require]]
+cost = "loss1"
+max = 1e-5
+
+[objective]
+minimise = "tail0"
+
+[search]
+support_thetas = [0.05, 0.1, 0.3, 0.5, 1.0]

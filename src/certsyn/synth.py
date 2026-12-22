@@ -72,6 +72,10 @@ class Spec:
     template: dict = field(default_factory=dict)       # the [template] table as written
     derived: dict[str, str] = field(default_factory=dict)  # name -> expression over state
     policy: dict = field(default_factory=dict)         # [policy]: probability holes (policy.py)
+    symbols: dict = field(default_factory=dict)        # [symbols], [gap.NAME] and
+    gaps: dict = field(default_factory=dict)           # [hardware.NAME]: code holes
+    hardware: dict = field(default_factory=dict)       # (sketch.py)
+    bound: dict = field(default_factory=dict)          # [bound]: the free decision (bound.py)
 
     def kernel(self, consts: dict, workdir: Path | None = None) -> Kernel:
         """Build the candidate's chain, lump it, and add the derived coordinates."""
@@ -102,6 +106,10 @@ class Spec:
             variants=d.get("variant", []),
             template=t,
             policy=d.get("policy", {}),
+            symbols=d.get("symbols", {}),
+            gaps=d.get("gap", {}),
+            hardware=d.get("hardware", {}),
+            bound=d.get("bound", {}),
         )
 
 

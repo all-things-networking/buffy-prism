@@ -1,8 +1,9 @@
 # certsyn: certificate-carrying synthesis for Buffy programs (prototype)
 
-certsyn takes a Buffy program with *holes* (Buffy constants with candidate values) and a
-specification, and returns hole values together with **certificates**: functions on the state
-space that prove upper bounds on long-run performance (stationary backlog tails, loss rates).
+certsyn takes a Buffy program with *holes* and a specification, and returns the filled program
+together with **certificates**: functions on the state space that prove upper bounds on long-run
+performance (stationary backlog tails, loss rates). A hole is a number (a Buffy constant) or a
+gap in the code (a condition or a register update, written `??NAME`).
 It is the first milestone of the proposal *Certificate-Carrying Synthesis of Queueing Programs*
 (prob-net-perf, `docs/proposals/certified-synthesis/`), built to test gate **G1**: are
 template certificates tight enough (within about 5x of the true tail at 1e-3 to 1e-6)?
@@ -10,6 +11,8 @@ template certificates tight enough (within about 5x of the true tail at 1e-3 to 
 Design notes and sources: [`docs/notes/certsyn-literature.md`](../../docs/notes/certsyn-literature.md).
 How templates, the LP, the checker and the searches work, with figures and code:
 [`docs/notes/certsyn-template-synthesis.md`](../../docs/notes/certsyn-template-synthesis.md).
+How gaps in the code are filled:
+[`docs/notes/certsyn-code-holes.md`](../../docs/notes/certsyn-code-holes.md).
 
 **G1 passes** ([`results/g1_gate.md`](results/g1_gate.md)): every certified stationary tail and
 loss rate whose true value lies in [1e-6, 1e-3] is within 1.65x of it (30 values, two models).
@@ -83,6 +86,42 @@ four restarts from the last accepted policy, each redoing the start fit (two of 
 first 71 minutes. The report regenerates in seconds from the recorded runs in
 `runs/sched3/`.
 
+**Program text for a two-output crossbar and a scheduler**
+([`results/xbar_sketch.json`](results/xbar_sketch.json),
+[`results/sched_sketch.json`](results/sched_sketch.json)). Each sketch is searched once per kind
+of hardware, and each finished program is a Buffy file with proved costs.
+
+The crossbar connects two inputs to two outputs in one of two ways and loses two steps whenever
+it changes. certsyn writes the condition for changing and the statement that updates a spare
+register, and minimises the fraction of packets lost. No program that fills the gaps loses less
+than 2.138%, whatever it reads or remembers (proved).
+
+| hardware can read | synthesised condition for changing | register | proved loss |
+|---|---|---|---|
+| queue lengths | `((mine < 1) && (other > 1)) \|\| (mine + 3 < other)` | unused | 2.475% |
+| which queues are non-empty | `(mineq < 1) && (otherq > 0)` | unused | 2.650% |
+| nothing about the queues | `reg + 2 * cfg >= 5` | counts sending steps | 5.923% |
+
+`mine` and `other` are the packets waiting for the connection in use and for the other one;
+`mineq` and `otherq` count their non-empty queues. The last program is a timetable: five sending
+steps on the busier connection, then three on the other. A simulator written by hand, without
+Buffy, gives 2.48%, 2.66% and 5.95% (standard errors at most 0.02 points).
+
+The scheduler has the traffic and requirements of `sched3`. certsyn writes the condition that
+splits the states in two and fits the probability of serving flow 0 on each side. No program
+that fills the gap and meets flow 1's loss limit has a tail below 8.81e-9 (proved).
+
+| hardware can compare | synthesised condition | P(serve flow 0) if true, if false | proved tail |
+|---|---|---|---|
+| the two queues with each other | `q1 < q0 + 32` | 1, 0.526 | 8.93e-9 |
+| each queue with constants | `(q0 >= 6) \|\| (q1 < 36)` | 1, 0.103 | 8.88e-9 |
+
+Both are within 1.2% of the lower bound, and about 9.5 times below the best exact tail of the
+four fixed cells above (8.5e-8). These proofs use one number per state. With a template
+certificate, the first program is certified at 1.35e-8 (1.51x its exact tail); the second needs
+a tighter template (see the note). The searches took between 15 seconds and 6.2 minutes, with
+three worker processes and two searches at once.
+
 ## How it works
 
 1. **Front end.** `buffyc-mc --target jani` compiles the program (holes passed as `-D NAME=v`);
@@ -116,6 +155,11 @@ first 71 minutes. The report regenerates in seconds from the recorded runs in
    lumpability check (`[lump]`). Grid templates (`kind = "grid"`) give sparse LPs with no
    rates to tune; derived coordinates (`[derived]`) let exponential templates use quantities
    such as an admission guard's.
+6. **Code holes** (`src/certsyn/sketch.py`, `src/certsyn/bound.py`). A beam search fills the
+   gaps from the specification's grammar, using only what the chosen hardware offers. Each
+   candidate is compiled, its probability holes are fitted, and its costs are proved with a
+   table certificate (one number per state, from a linear solve, checked in every state). A
+   separate certificate bounds the objective from below over all programs that fill the gaps.
 
 ## Running it
 
@@ -132,7 +176,12 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/policy_study.py --log-dir experiments/certsyn/runs/sched3
                                        # policy synthesis report from the recorded runs (seconds);
                                        # with an empty --log-dir it synthesises anew (hours)
+.venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/xbar_sketch.toml
+.venv/bin/python experiments/certsyn/sketch_study.py experiments/certsyn/sched_sketch.toml
+                                       # fill the gaps for every kind of hardware (about 10 min each);
+                                       # --template NAME then finds template certificates (about 5 min)
 .venv/bin/python tests/test_certsyn.py                     # unit tests
+.venv/bin/python tests/test_sketch.py                      # unit tests of code holes
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
 
@@ -154,6 +203,11 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   hole: 8, 16, 24) and four probability holes `PSS`, `PSL`, `PLS`, `PLL`, the probability of
   serving flow 0 in each short/long cell when both queues are backlogged. Spec as for
   `sched2`. The template splits at `T` on both queues (`[template] splits`).
+- `models/xbar_sketch.buffy` + `xbar_sketch.toml`: a 2x2 crossbar that loses two steps per
+  change of connection, with gaps `??SWITCH` (when to change) and `??REMEMBER` (what a register
+  counts). Four queues of 4 packets. Hardware: `lengths`, `flags`, `blind`.
+- `models/sched_sketch.buffy` + `sched_sketch.toml`: the two-flow scheduler with a gap `??SEE`
+  for its condition and a probability hole on each side. Hardware: `adder`, `thresholds`.
 
 ## Limits of the prototype
 
@@ -163,7 +217,12 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 - Compact certificates for strongly coupled shared state are open: the grid templates that
   make the switch tight grow with the state space, and their LP took over ten minutes for a
   single bound at 18,000 states.
-- Discrete holes are compile-time constants searched on a grid, one coordinate at a time.
+- One gap per sketch is searched over a grammar; other gaps choose from a listed set of
+  statements. Loops, new registers and new outputs have to be in the sketch already.
+- The search over code is a beam search and can miss a better program. For the crossbar the
+  proved loss is 1.16x to 2.77x the lower bound, and that bound is for programs that see every
+  queue, so what the hardware hides can account for some of the gap.
+- Number holes are compile-time constants searched on a grid, one coordinate at a time.
   Giving up on a requirement after the coarse grid is a heuristic: it can reject a candidate
   whose certificate refinement would have accepted, never accept a wrong one.
 - Probability holes must enter the chain affinely (one draw per step); the trust-region search

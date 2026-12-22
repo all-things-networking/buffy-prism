@@ -1,0 +1,30 @@
+// Written by certsyn from sched_sketch.buffy for the hardware "adder" of sched_sketch.toml.
+
+const B = 40;
+const PT = 1;
+const PF = 0.5264;
+
+sched(buffer ib0, buffer ib1, buffer ob) {
+    local int c;
+    if (backlog-p(ib1) < backlog-p(ib0) + 32) {
+        c ~ bernoulli(PT);
+    } else {
+        c ~ bernoulli(PF);
+    }
+    if (backlog-p(ib0) > 0 && (backlog-p(ib1) == 0 || c == 1)) {
+        move-p(ib0, ob, 1);
+    } else {
+        move-p(ib1, ob, 1);
+    }
+}
+
+network {
+    capacity sched.ib0 = B;
+    capacity sched.ib1 = B;
+    phase on = 0 ~ on == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic sched.ib0 ~ on == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic sched.ib1 ~ bernoulli(0.35);
+}
+
+reward drops0: drops-p(sched.ib0);
+reward drops1: drops-p(sched.ib1);

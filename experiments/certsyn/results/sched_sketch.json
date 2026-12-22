@@ -1,0 +1,297 @@
+{
+ "spec": "sched_sketch",
+ "objective": "tail0",
+ "bound": {
+  "bound": 8.816860134181769e-09,
+  "weight": 1.9058570896561957e-05,
+  "states": 38454,
+  "stages": 5,
+  "seconds": 23.2
+ },
+ "hardware": {
+  "adder": {
+   "code": {
+    "SEE": "backlog-p(ib1) < backlog-p(ib0) + 32"
+   },
+   "H": {
+    "PT": 1.0,
+    "PF": 0.5264
+   },
+   "cond": {
+    "code": "backlog-p(ib1) < backlog-p(ib0) + 32",
+    "state": "(sched_ib1 < sched_ib0 + 32)",
+    "reads": [
+     "q0",
+     "q1"
+    ],
+    "size": 5,
+    "parts": [
+     [
+      "{q1} < {q0} + {k}",
+      32
+     ]
+    ],
+    "ops": []
+   },
+   "programs": 86,
+   "errors": [],
+   "seconds": 160.1,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 86,
+     "best": 8.86206348448479e-09,
+     "seconds": 160.0
+    }
+   ],
+   "finished": {
+    "states": 3280,
+    "proved": {
+     "loss0": 3.4797674966084e-14,
+     "loss1": 9.998754358120037e-06,
+     "tail0": 8.920683261058235e-09
+    },
+    "computed": {
+     "loss0": 5.985363156303604e-16,
+     "loss1": 9.998752832941545e-06,
+     "tail0": 8.919795817294478e-09
+    }
+   },
+   "over_bound": 1.0117755215911794,
+   "runners_up": [
+    {
+     "code": {
+      "SEE": "backlog-p(ib1) < 2 * backlog-p(ib0) + 28"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.3189
+     },
+     "value": 8.86206348448479e-09
+    },
+    {
+     "code": {
+      "SEE": "2 * backlog-p(ib1) < backlog-p(ib0) + 72"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.44
+     },
+     "value": 8.902749162732423e-09
+    },
+    {
+     "code": {
+      "SEE": "backlog-p(ib1) < backlog-p(ib0) + 32"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.5264
+     },
+     "value": 8.92066905043989e-09
+    },
+    {
+     "code": {
+      "SEE": "backlog-p(ib1) < 2 * backlog-p(ib0) + 24"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.5687
+     },
+     "value": 8.992739399661185e-09
+    },
+    {
+     "code": {
+      "SEE": "backlog-p(ib1) < 2 * backlog-p(ib0) + 20"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.6543
+     },
+     "value": 9.401337008223678e-09
+    }
+   ],
+   "template": {
+    "H": {
+     "PT": 1.0,
+     "PF": 0.4844
+    },
+    "rounds": 2,
+    "met": true,
+    "template": {
+     "loss0": 2.0352460855579453e-10,
+     "loss1": 9.969112079944911e-06,
+     "tail0": 1.3451673372317538e-08
+    },
+    "true": {
+     "loss0": 5.501498782161243e-16,
+     "loss1": 9.077635961065539e-06,
+     "tail0": 8.933069516777493e-09
+    },
+    "thetas": {
+     "loss0": 0.3,
+     "loss1": 0.2,
+     "tail0": 0.85
+    },
+    "check_error": 3.3306690738754696e-16,
+    "seconds": 221.4
+   }
+  },
+  "thresholds": {
+   "code": {
+    "SEE": "(backlog-p(ib0) >= 6) || (backlog-p(ib1) < 36)"
+   },
+   "H": {
+    "PT": 1.0,
+    "PF": 0.103
+   },
+   "cond": {
+    "code": "(backlog-p(ib0) >= 6) || (backlog-p(ib1) < 36)",
+    "state": "((sched_ib0 >= 6)) | ((sched_ib1 < 36))",
+    "reads": [
+     "q0",
+     "q1"
+    ],
+    "size": 7,
+    "parts": [
+     [
+      "{q0} >= {k}",
+      6
+     ],
+     [
+      "{q1} < {k}",
+      36
+     ]
+    ],
+    "ops": [
+     "||"
+    ]
+   },
+   "programs": 256,
+   "errors": [],
+   "seconds": 371.6,
+   "trace": [
+    {
+     "step": "1 comparison",
+     "programs": 27,
+     "best": 3.6942382704286997e-07,
+     "seconds": 39.1
+    },
+    {
+     "step": "1 comparison, constants +- 2",
+     "programs": 6,
+     "best": 2.0808862584331582e-07,
+     "seconds": 46.3
+    },
+    {
+     "step": "1 comparison, constants +- 2",
+     "programs": 1,
+     "best": 2.0808862584331582e-07,
+     "seconds": 48.2
+    },
+    {
+     "step": "1 comparison, constants +- 1",
+     "programs": 6,
+     "best": 2.0808862584331582e-07,
+     "seconds": 58.1
+    },
+    {
+     "step": "2 comparisons",
+     "programs": 216,
+     "best": 8.871762392686999e-09,
+     "seconds": 371.5
+    }
+   ],
+   "finished": {
+    "states": 3280,
+    "proved": {
+     "loss0": 3.4131541151306206e-14,
+     "loss1": 9.999881377369106e-06,
+     "tail0": 8.871755287429884e-09
+    },
+    "computed": {
+     "loss0": 4.3267387545803614e-16,
+     "loss1": 9.999879828022668e-06,
+     "tail0": 8.87087866299936e-09
+    }
+   },
+   "over_bound": 1.0062261567511197,
+   "runners_up": [
+    {
+     "code": {
+      "SEE": "(backlog-p(ib0) >= 6) || (backlog-p(ib1) < 36)"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.103
+     },
+     "value": 8.871762392686999e-09
+    },
+    {
+     "code": {
+      "SEE": "(backlog-p(ib0) >= 7) || (backlog-p(ib1) < 36)"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.4345
+     },
+     "value": 8.901392024890458e-09
+    },
+    {
+     "code": {
+      "SEE": "(backlog-p(ib0) >= 6) || (backlog-p(ib1) < 32)"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.1973
+     },
+     "value": 8.986657153129542e-09
+    },
+    {
+     "code": {
+      "SEE": "(backlog-p(ib0) >= 7) || (backlog-p(ib1) < 32)"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.474
+     },
+     "value": 9.054904783198074e-09
+    },
+    {
+     "code": {
+      "SEE": "(backlog-p(ib0) >= 6) || (backlog-p(ib1) < 28)"
+     },
+     "H": {
+      "PT": 1.0,
+      "PF": 0.2321
+     },
+     "value": 9.261082969083393e-09
+    }
+   ],
+   "template": {
+    "H": {
+     "PT": 0.9112,
+     "PF": 0.0
+    },
+    "rounds": 3,
+    "met": true,
+    "template": {
+     "loss0": 1.0602552785660068e-08,
+     "loss1": 9.898067798279688e-06,
+     "tail0": 1.3809296714399901e-06
+    },
+    "true": {
+     "loss0": 1.077868311768691e-12,
+     "loss1": 8.202255990121601e-06,
+     "tail0": 1.0331923104006218e-06
+    },
+    "thetas": {
+     "loss0": 0.3,
+     "loss1": 0.2,
+     "tail0": 0.7
+    },
+    "check_error": 3.3306690738754696e-16,
+    "seconds": 402.2
+   }
+  }
+ }
+}

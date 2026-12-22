@@ -114,9 +114,11 @@ def embed(ref: Kernel, k: Kernel) -> np.ndarray:
 
 
 def affine_kernel(make_kernel, holes: list[str], fixed: dict | None = None, h0: float = 0.5,
-                  delta: float = 0.25, seed: int = 0, tol: float = 1e-12) -> AffineKernel:
+                  delta: float = 0.25, seed: int = 0, tol: float = 1e-12,
+                  check: bool = True) -> AffineKernel:
     """Build the affine form of the chain in the policy holes. `make_kernel(consts)` compiles
-    and builds one member (Spec.kernel). Interior values only, so no transition vanishes."""
+    and builds one member (Spec.kernel). Interior values only, so no transition vanishes.
+    `check=False` skips the check point (check_error is then nan), for ranking only."""
     fixed = dict(fixed or {})
     K = len(holes)
     base_consts = dict(fixed, **{h: h0 for h in holes})
@@ -128,7 +130,9 @@ def affine_kernel(make_kernel, holes: list[str], fixed: dict | None = None, h0: 
         for r in k0.rewards:
             dR[r][:, i] = (kh.rewards[r] - k0.rewards[r]) / delta
     ak = AffineKernel(base=k0, holes=list(holes), h0=np.full(K, h0), D=D, dR=dR, fixed=fixed,
-                      check_error=0.0)
+                      check_error=float("nan"))
+    if not check:
+        return ak
     # Check the affine form at a random interior point.
     x = np.round(np.random.default_rng(seed).uniform(0.1, 0.9, K), 4)
     kx = align(k0, make_kernel(dict(fixed, **dict(zip(holes, x)))))

@@ -1,0 +1,62 @@
+# certsyn specification for models/xbar_sketch.buffy, a crossbar that loses two steps whenever it
+# changes its connection. Minimise the fraction of packets lost over all four flows.
+
+program = "models/xbar_sketch.buffy"
+
+[symbols]
+mine   = { code = "mine",   reads = "lengths" }     # packets the connection in use can send
+other  = { code = "other",  reads = "lengths" }     # packets waiting for the other connection
+mineq  = { code = "mineq",  reads = "flags" }       # how many of its two queues are non-empty
+otherq = { code = "otherq", reads = "flags" }
+cfg    = { code = "cfg" }                           # the connection in use
+reg    = { code = "reg", written_by = "REMEMBER" }  # the spare register
+
+[gap.SWITCH]
+forms = [
+    { text = "{mine} < {k}",            k = [1, 6, 1] },
+    { text = "{other} > {k}",           k = [0, 7, 1] },
+    { text = "{mine} + {k} < {other}",  k = [0, 6, 1] },
+    { text = "{mineq} < {k}",           k = [1, 2, 1] },
+    { text = "{otherq} > {k}",          k = [0, 1, 1] },
+    { text = "{reg} >= {k}",            k = [1, 6, 1] },
+    { text = "{reg} >= {k} + 2 * {cfg}", k = [1, 4, 1] },
+    { text = "{reg} + 2 * {cfg} >= {k}", k = [2, 6, 1] },
+]
+depth = 3
+beam = 5
+tie = 0.005
+
+# What the register counts. It is maintained only if the condition reads it.
+[gap.REMEMBER]
+options = [
+    "",
+    "{reg} = {reg} < R ? {reg} + 1 : R;",                        # sending steps since the change
+    "{reg} = {mineq} < 2 ? ({reg} < R ? {reg} + 1 : R) : 0;",    # steps in a row with an idle output
+]
+
+# Three kinds of switch. "lengths" reads every queue's length, "flags" only which queues are
+# non-empty (request bits), and "blind" nothing about the queues.
+[hardware.lengths]
+offers = ["lengths", "flags"]
+comparisons = 3
+
+[hardware.flags]
+offers = ["flags"]
+comparisons = 3
+
+[hardware.blind]
+offers = []
+comparisons = 1
+
+[bound]
+fill = { SWITCH = "coin == 1", REMEMBER = "" }
+hole = "ANY"
+
+[[cost]]
+name = "loss"
+reward = "all"
+queue = "xbar_v00"
+per = 0.8                      # packets arriving per step
+
+[objective]
+minimise = "loss"
