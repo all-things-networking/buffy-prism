@@ -14,6 +14,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "certsyn")]
 from certsyn.analysis import stationary  # noqa: E402
 from certsyn.compose import Link, Module, least, least_lost  # noqa: E402
 from certsyn.model import build  # noqa: E402
+from loss_check import arrivals, between  # noqa: E402
 
 MODEL = ROOT / "experiments" / "certsyn" / "models" / "edge.buffy"
 
@@ -182,6 +183,31 @@ def test_losses_at_the_link():
             low = least_lost([alone] * 2, 1, room)
             assert low <= exact <= link.lost(room) < 8 * exact
             assert room or low > 0.999999 * exact       # without room, the bound is exact
+            for w in (4, 9):                            # the bracket of loss_check.py
+                least_, most = between(arrivals(m, 2, w), 1, room)
+                assert least_ * (1 - 1e-8) <= exact <= most * (1 + 1e-8)    # pi is rounded up
+
+
+def test_losing_packets_at_the_switches_does_not_help():
+    """The bound on the loss of the whole network is smallest if the switches lose nothing."""
+    rng = np.random.default_rng(2)
+    for n, rate, room in ((8, 5, 2), (16, 10, 4), (16, 10, 5), (32, 20, 5), (32, 20, 6)):
+        least_ = least_lost([0.5] * n, rate, room) / (n / 2)
+        for size in (1e-5, 1e-3, 1e-1, 1):
+            x = rng.random(n) * (rng.random(n) < rng.random()) * size
+            assert x.mean() + least_lost(0.5 * (1 - x), rate, room) / (n / 2) >= least_
+
+
+def test_programs_with_two_futures_are_refused():
+    """A program that ends in one of two sets of states has no single long-run rate."""
+    rng = np.random.default_rng(5)
+    for _ in range(100):
+        a, b = rng.integers(1, 4, 2)
+        P = np.zeros((a + b + 1, a + b + 1))
+        P[:a, :a], P[a:-1, a:-1] = rng.dirichlet(np.ones(a), a), rng.dirichlet(np.ones(b), b)
+        P[-1] = rng.dirichlet(np.ones(a + b + 1))
+        sent = np.r_[np.zeros(a, int), np.ones(b, int), 0]
+        assert refused(ValueError, lambda: Module(P, sent))
 
 
 def test_extreme_programs():

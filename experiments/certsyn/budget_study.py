@@ -136,10 +136,14 @@ def margin(a, f: float = 1.05, room: int = 14):
 
 
 def needed(n: int, rate: int) -> tuple[int, float]:
-    """The smallest link buffer for which any independent programs without a period could keep the
-    limit, and the least share of packets that they lose with it. Each switch may lose up to n times
-    the limit if the others lose nothing."""
-    sends = [RATES["drops0"] * (1 - n * LOSS)] * n
+    """The smallest link buffer for which any independent programs whose chains have no period could
+    keep the limit in the long run, and the least share of packets that they lose with it.
+
+    If switch i loses the share x_i of its packets, it sends p_i = a (1 - x_i) per step, for a rate of
+    a. The network then loses at least the mean of the x_i plus f(p) / (n a), where f is `least_lost`.
+    The slope of f in p_i is the chance that the other switches alone fill the link, which is below 1.
+    So this bound grows with every x_i, and it is smallest for switches that lose nothing."""
+    sends = [RATES["drops0"]] * n
     share = [least_lost(sends, rate, room) / (n * RATES["drops0"]) for room in range(n + 1)]
     room = next(r for r, x in enumerate(share) if x <= LOSS)
     return room, share[room]

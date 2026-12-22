@@ -175,9 +175,9 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 | crossbar that sees one bit per queue, 6 packets | without memory 10.375%, with three bits of memory 9.574%, and every program at least 9.353% |
 | 8 ports sharing 32 packets, 2.0 × 10¹⁰ states | proved loss 8.47%, simulated 6.89%, and every rule at least 5.99% |
 | 8 switches that share a link | a scheduler that paces its packets needs 6 packets of link buffer for an overflow chance of 10⁻⁶. The best one without a register needs 28, and "flow 0 first" 55 |
-| 16 and 32 such switches | the same scheduler needs 7 and 10 packets, which is proved to be the least for independent programs that do not count slots of a clock |
+| 16 and 32 such switches | the same scheduler needs 7 and 10 packets, which is proved to be the least for independent programs whose chains have no period |
 | the same switches with a common clock | they take turns and need 5 (8 switches), 3 (16) and 2 (32) packets |
-| loss of the whole network, 8 switches | flow 0 loses at most 1 packet in 100,000 at the switches and the link together, with room for 3 packets at the link (the least possible without a common clock), or 2 with a common clock |
+| loss of the whole network, 8 switches | flow 0 loses at most 1 packet in 100,000 at the switches and the link together, with room for 3 packets at the link after it has sent. This is the least possible for independent programs whose chains have no period. With a common clock, 2 are proved to be enough |
 | certificates checked by a program that Lean has verified | 22 proofs, for chains of up to 416,185 states |
 
 ## How it works
@@ -278,6 +278,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/clock_study.py        # the same with a common clock
 .venv/bin/python experiments/certsyn/network_loss.py       # losses at the switches and the link
 .venv/bin/python experiments/certsyn/budget_study.py       # split a loss budget between them
+.venv/bin/python experiments/certsyn/loss_check.py         # how far the proved losses are from the true ones
 .venv/bin/python experiments/certsyn/large_queues.py       # template proofs on large queues
 .venv/bin/python experiments/certsyn/ablation.py           # the guided search against a random one
 .venv/bin/python experiments/certsyn/exact_study.py        # the checker verified in Lean (needs Lean 4)

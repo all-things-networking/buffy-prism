@@ -3,7 +3,10 @@
 N programs run on their own switches. In every step program i sends d_i packets, which it records
 in a register, to a shared link that sends `rate` packets per step. The link's queue follows
 
-    q' = max(q + d_1 + ... + d_N - rate, 0).
+    q' = max(q + d_1 + ... + d_N - rate, 0),
+
+so q counts what is left after the link has sent. In Buffy, packets that cross a connection wait in the
+buffer until the next step, and a buffer for q packets needs room for q + rate.
 
 The chain of the whole network is the product of the programs' chains and q, far too large to list.
 `Link` bounds P(q >= b) from facts about the programs one at a time.
@@ -27,6 +30,9 @@ S_n - S_(n-1) is that step's arrivals minus the rate. The contract of a program 
                      E exp(theta * packets sent in n steps) <= x m^(n - horizon)
 
 The contract does not mention the program's states, the other programs or the link.
+
+All bounds are for the long run. A program that almost never leaves a cycle has no period, but two
+copies of it stay in step, or out of step, for a very long time, and the bounds do not cover that time.
 """
 
 from __future__ import annotations
@@ -35,7 +41,7 @@ from math import comb, exp, log
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.csgraph import breadth_first_order
+from scipy.sparse.csgraph import breadth_first_order, connected_components
 from scipy.sparse.linalg import splu
 
 EPS = np.finfo(float).eps
@@ -119,6 +125,10 @@ class Module:
         T = self.P.T.tocsr()
         for _ in range(500):
             x = (x + T @ x) / 2
+        parts, part = connected_components(self.P, connection="strong")
+        E = self.P.tocoo()
+        if parts - len(np.unique(part[E.row[part[E.row] != part[E.col]]])) > 1:
+            raise ValueError("the program has several sets of states that it never leaves")
         zero = int(x.argmax())
         if (d := period(self.P, zero)) != self.phases:
             raise ValueError(f"the program has a period of {d} steps and a clock of {self.phases}")
@@ -333,11 +343,14 @@ class Link:
         return int(ok.argmax()) if ok.any() else None
 
     def lost(self, room: int) -> float:
-        """An upper bound on the packets lost per step at a link that can keep `room` packets.
+        """An upper bound on the packets lost per step at a link that can keep `room` packets
+        after it has sent.
 
         With the same arrivals, this link never holds more than one with unlimited space. If it loses
         l packets in a step, the other one then holds at least room + l, and l is at most the
-        arrivals of one step minus the rate. So E l <= sum_j P(q >= room + j) over those j."""
+        arrivals of one step minus the rate. So E l <= sum_j P(q >= room + j) over those j.
+        The bound counts every step in which the unlimited link is that full, so it can be several
+        times too large when the link stays full for long."""
         most = sum(n * a.most for a, n, _ in self.modules) - self.rate
         if room + most >= len(self.high):
             raise ValueError("the bounds do not reach that far")
@@ -350,8 +363,9 @@ class Link:
 
 
 def least_lost(sends, rate: int, room: int) -> float:
-    """A lower bound on the packets lost per step at a link of `rate` packets per step that can keep
-    `room` packets, for all independent programs without a period. `sends` is as in `least`.
+    """A lower bound on the packets lost per step, in the long run, at a link of `rate` packets per step
+    that can keep `room` packets after it has sent, for all independent programs whose chains have no
+    period. `sends` is as in `least`.
 
     If m programs send in the same step, the link holds at least m packets before it serves, and it
     loses at least m - rate - room of them."""
@@ -363,8 +377,9 @@ def least_lost(sends, rate: int, room: int) -> float:
 
 
 def least(sends, rate: int, chance: float) -> int:
-    """No independent programs without a period need less buffer than this at a link of `rate`
-    packets per step. Programs that count the slots of a clock can take turns, and need less.
+    """No independent programs whose chains have no period need less buffer than this, in the long run,
+    at a link of `rate` packets per step. Programs that count steps have a period. They can take
+    turns if they start in different slots, and need less.
 
     `sends[i]` is a lower bound on the packets per step that program i sends on average. Each one
     sends at most one per step. If its chain has no period, it sends in a given step with probability

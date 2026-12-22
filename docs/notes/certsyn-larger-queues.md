@@ -18,7 +18,7 @@ a checker for the certificates that is itself verified in Lean.
 | traffic that changes | `range_study.py` | `ranges.json` |
 | many equal ports | `ports_study.py` | `ports.json` |
 | two classes of ports | `classes_study.py` | `classes.json` |
-| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json`, `budget_margin.json` |
+| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py`, `loss_check.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json`, `budget_margin.json`, `loss_check.json` |
 | template proofs on large queues | `large_queues.py` | `large_queues.json` |
 | proofs checked by a verified checker | `exact_study.py` | `exact.json` |
 | the search without its scores | `ablation.py` | `ablation.json` |
@@ -455,6 +455,11 @@ transforms.
 States of a program that cannot be told apart by their future output are merged first. With
 flow 0 always first, this turns 3,360 states into 82.
 
+**What the sizes count.** The link's queue is what is left after the link has sent, and every buffer
+size in this section is measured that way. In Buffy, packets that cross a connection wait in the
+buffer until the next step. A Buffy buffer therefore needs room for one more step of the link, so 6
+packets at a link of five packets per step mean a capacity of 11.
+
 **Writing the scheduler for the link.** Each flow may lose at most one packet in 100,000 at its
 switch. Among the programs that meet this, the search looks for the smallest link buffer for which
 P(queue ≥ buffer) ≤ 10⁻⁶ is proved. A program needs one contract, whatever the number of switches.
@@ -511,7 +516,7 @@ flow 1 loses more than its limit:
 **More switches.** The same contracts size larger networks, here with a link whose rate grows with the
 number of switches:
 
-| switches | link rate | states of the network | flow 0 first | synthesised | with a register | any programs without a clock need at least |
+| switches | link rate | states of the network | flow 0 first | synthesised | with a register | independent programs without a period need at least |
 |---|---|---|---|---|---|---|
 | 8 | 5 | 5.1 × 10³¹ | 55 | 28 | 6 | 4 |
 | 16 | 10 | 2.6 × 10⁶³ | 49 | 23 | 7 | 7 |
@@ -519,11 +524,16 @@ number of switches:
 
 **A bound for every program.** Suppose that each flow 0 keeps its loss limit. Every switch then sends
 at least 0.5 · (1 − 10⁻⁵) packets per step to the link on average, and at most one in a single step.
-If the switches are independent and no program counts slots of a clock, the number that send in the
-same step is at least binomial. When m of them do, m minus the link's rate packets wait, whatever the
-programs are. This gives the last column. With 16 and 32 switches, the synthesised program needs
-exactly as much as this bound, so no other program without such a clock would allow a smaller buffer.
-With eight switches a gap remains, from 4 to 6.
+If the switches are independent and their chains have no period, the number that send in the same step
+is at least binomial in the long run. When m of them do, m minus the link's rate packets wait, whatever
+the programs are. This gives the last column. With 16 and 32 switches, the synthesised program needs
+exactly as much as this bound, so no other independent programs without a period would allow a smaller
+buffer. With eight switches a gap remains, from 4 to 6.
+
+A chain has a period if it can return to a state only after a multiple of some number of steps above
+one. A program that counts its steps in a cycle has one. The switches need no common clock for this.
+If each counts its own steps and they start at different slots, they take turns all the same, and the
+bound does not cover them.
 
 **Taking turns.** All switches step together, so programs that count slots share a clock and can do
 better. In
@@ -531,7 +541,7 @@ better. In
 clock, and every switch starts at another slot. Flow 0 may leave in five of the slots, or when its
 queue is long. The search picks the slots and the queue length:
 
-| switches | link rate | common clock: link buffer proved | smaller buffers proved too small | without a clock: any program needs at least |
+| switches | link rate | common clock: link buffer proved | smaller buffers proved too small | independent programs without a period need at least |
 |---|---|---|---|---|
 | 8 | 5 | 5 | below 4 | 4 |
 | 16 | 10 | 3 | below 2 | 7 |
@@ -545,46 +555,64 @@ A clock gives a chain a period, and then the switches are independent only for a
 clock. The contract has one distribution per phase, and the bounds are averages over the phases.
 `compose.py` refuses a program with a period if it is not told which variable is the clock.
 
-**The loss of the whole network.** With the same arrivals, a link that can keep K packets never holds
-more than a link with unlimited space. If it loses l packets in a step, the unlimited link holds at
-least K + l, and l is at most the arrivals of one step minus the rate. The packets lost per step
+**The loss of the whole network.** With the same arrivals, a link that can keep K packets after it
+has sent never holds more than a link with unlimited space. If it loses l packets in a step, the
+unlimited link holds at least K + l, and l is at most the arrivals of one step minus the rate. The packets lost per step
 are therefore at most the sum of P(queue ≥ K + j) over those j, and all of these are proved above.
 [`network_loss.py`](../../experiments/certsyn/network_loss.py) adds the loss at the switches. It
-finds the smallest K for which flow 0 is proved to lose at most one packet in 100,000 in all:
+finds the smallest K for which flow 0 is proved to lose at most one packet in 100,000 in all. The
+last column says how much is enough in truth:
 
-| scheduler | loss at the switch | K for 8 switches | K for 16 switches | K for 32 switches |
-|---|---|---|---|---|
-| synthesised, without a register | 6.8 × 10⁻⁶ | 22 | 17 | 13 |
-| synthesised, with a register | 9.8 × 10⁻⁶ | 6 | 6 | 8 |
-| synthesised, with a clock | 7.1 × 10⁻⁶ | 2 | 1 | 0 |
+| scheduler | loss at the switch | K proved for 8 switches | for 16 | for 32 | K that is enough (8, 16, 32) |
+|---|---|---|---|---|---|
+| synthesised, without a register | 6.8 × 10⁻⁶ | 22 | 17 | 13 | 18, 15, 12 (simulated) |
+| synthesised, with a register | 9.8 × 10⁻⁶ | 6 | 6 | 8 | 4 (simulated), 6, 8 |
+| synthesised, with a clock | 7.1 × 10⁻⁶ | 2 | 1 | 0 | 1, 0, 0 |
 
-The bound at the link is loose in some cases and tight in others. In a simulation of eight switches
-with a register and K = 3, the link loses 2.8 × 10⁻⁷ of the packets, and the bound is 2.3 × 10⁻⁶.
-With 32 switches that take turns, a link that keeps nothing loses 3.0 × 10⁻⁷, and the bound is 3.2 ×
-10⁻⁷.
+The proof counts every step in which the unlimited link holds more than K packets, although the other
+link loses packets only when new ones arrive. It is loose when the link stays full for long. In a
+simulation of eight switches with a register and K = 3, the link loses 2.8 × 10⁻⁷ of the packets, and
+the bound is 2.3 × 10⁻⁶. With 32 switches that take turns, a link that keeps nothing loses 3.0 × 10⁻⁷,
+and the bound is 3.2 × 10⁻⁷.
+
+[`loss_check.py`](../../experiments/certsyn/loss_check.py) brackets the true loss without this
+argument. It takes the exact joint distribution of the arrivals in the last 4 to 7 steps, and starts
+the link empty for a lower limit and full for an upper one. The values in the last column without
+"simulated" come from these limits. Each is the smallest K that is enough. They are computed in floating
+point without bounds on the rounding errors.
 
 **Splitting the loss budget.** The programs above were chosen for the backlog of the link.
 [`budget_study.py`](../../experiments/certsyn/budget_study.py) searches for the thresholds that need
 the smallest K when only the total loss of flow 0 is limited, wherever it happens. Flow 1 may still
 lose at most one packet in 100,000 at its switch:
 
-| switches | flow 0 goes if it has at least, for `reg` = 0, 1, 2 or 3 | loss at the switch | loss in all | K | K for the program above | average wait of flow 0 (steps) |
+| switches | flow 0 goes if it has at least, for `reg` = 0, 1, 2 or 3 | loss at the switch | loss in all, proved | K | K proved for the program above | average wait of flow 0 (steps) |
 |---|---|---|---|---|---|---|
 | 8 | 1, 20, 32 or 36 packets | 2.7 × 10⁻⁶ | 5.4 × 10⁻⁶ | 3 | 6 | 21 |
 | 16 | 1, 15, 24 or 28 packets | 5.8 × 10⁻⁹ | 2.0 × 10⁻⁶ | 5 | 6 | 16 |
 | 32 | 1, 13, 20 or 21 packets | 7.2 × 10⁻¹¹ | 4.3 × 10⁻⁶ | 6 | 8 | 14 |
 
-The search moves loss between the two places. With eight switches, about half of the proved loss is
-at the switch. With 16 and 32 switches almost all of it is at the link, so the switches use lower
-thresholds, and packets of flow 0 wait less. A simulation without certsyn agrees with the three
-programs within its noise.
+The search moves loss between the two places. With 16 and 32 switches almost all of it is at the
+link, so the switches use lower thresholds, and packets of flow 0 wait less. The smaller buffers are
+a real gain there. With one packet less than 6 and 8, the program above loses 1.16 × 10⁻⁵ and
+1.04 × 10⁻⁵, which is over the limit.
 
-These three values of K are the smallest possible for independent programs that do not count slots
-of a clock. A program that keeps the limit sends almost half a packet per step on average, so the
-number of switches that send in the same step is at least binomial. If m of them do, the link loses
-at least m minus its rate minus K packets. With one packet of room less, this alone loses more than
-2 in 100,000. For 16 and 32 switches, the proved losses are also within 1% of the least
-possible loss with the same K.
+With eight switches the gain is a lower loss and a proof for a smaller buffer. The limits of
+`loss_check.py` put the new program's loss with K = 3 between 2.8 × 10⁻⁶ and 3.4 × 10⁻⁶, and
+simulations at 2.9 × 10⁻⁶. The program above has no proof below K = 6, but 1.8 × 10¹⁰ simulated steps
+give it (9.990 ± 0.002) × 10⁻⁶ with K = 3, right at the limit, and 9.74 × 10⁻⁶ with K = 4. Its packets
+wait 19 steps, two fewer than those of the new program.
+
+These three values of K are the smallest possible, in the long run, for independent programs whose
+chains have no period. Suppose switch i loses a share xᵢ of flow 0. It then sends
+pᵢ = 0.5 · (1 − xᵢ) packets per step on average, and in the long run it sends in a given step with that
+probability, whatever the others do. If m switches send in the same step, the link loses at least m
+minus its rate minus K packets. The loss of the network is thus at least the average of the xᵢ plus
+the average of this excess, as a share of the arrivals. When xᵢ grows, the first part grows faster
+than the second one falls, because one packet less at the link saves at most one packet there. The sum
+is therefore smallest if the switches lose nothing. With one packet of room less than in the table, it
+is 9.7 × 10⁻⁴, 3.4 × 10⁻⁵ and 2.09 × 10⁻⁵. With the K of the table and 16 or 32 switches, the proved
+losses are within 1% of the least possible loss of such programs.
 
 These programs are fitted to the modelled traffic. If both flows send more or less than that, the
 losses of flow 0 (in all, proved) and flow 1 (at the switch) are:
@@ -709,6 +737,11 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   [`edge_network.buffy`](../../experiments/certsyn/models/edge_network.buffy), and with a hand-written
   simulator. For 32 switches with a common clock, another simulator finds a packet waiting in
   (4.8 ± 0.2) × 10⁻⁶ of 2 × 10⁸ steps, and the proof says at most 5.0 × 10⁻⁶.
+- **Losses at a shared link.** An independent review recomputed the losses of section 10 with its own
+  chain of the switch and its own code. It also compared the bounds with exact solutions in 3,532 cases
+  on random small networks, and none was on the wrong side.
+  [`loss_check.py`](../../experiments/certsyn/loss_check.py) brackets the losses of the finished
+  programs.
 - **Rejected files.** [`tests/test_exact.py`](../../tests/test_exact.py) changes a bound, a probability
   or a next state in a certificate file, and the checker of section 12 rejects each one.
 - **Identities.** [`tests/test_guide.py`](../../tests/test_guide.py) checks the regret identity, the
@@ -738,6 +771,10 @@ losses at the switch. The bound for the shared link is not checked in Lean.
 - The checker of section 12 needs a list of the states. The proofs for many ports, for shared links
   and for hardware with one bit per queue are checked in floating point, with bounds on the
   rounding errors.
+- The bounds for a shared link are averages over the long run. A program that almost never leaves a
+  cycle has no period, but two switches that run it stay in step, or out of step, for a very long time,
+  and the bounds say nothing about that time. The programs of `budget_study.py` forget their start
+  by a factor of e every 55 to 111 steps.
 - The bound for a shared link assumes that the switches are independent, given the phase of a clock if
   they share one, and that packets reach the link in the step in which they are sent. Packets that the
   link loses are gone. Senders that repeat them or slow down are not modelled.
