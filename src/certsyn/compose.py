@@ -39,7 +39,7 @@ copies of it stay in step, or out of step, for a very long time, and the bounds 
 
 from __future__ import annotations
 
-from math import comb, exp, log
+from math import comb, exp, expm1, log
 
 import numpy as np
 import scipy.fft
@@ -109,15 +109,18 @@ class Module:
         if (self.clock[E.col] != (self.clock[E.row] + 1) % self.phases).any():
             raise ValueError("the clock has to move on by one in every step")
         self.n, self.most = len(self.sent), int(self.sent.max())
-        # Probabilities that differ by a factor of up to 1 + apart change every entry of the
-        # stationary distribution by a factor of at most (1 + apart)^(2 n), and so `slip` per step.
-        self.slip = self.apart + (self.n + 9) * EPS
-        self.pi = self._stationary() * (1 + 3 * self.n * self.apart)
+        # `slip` covers the rounding of one step: a product with P, and the sum of up to `terms`
+        # entries of the given chain in each entry of P. Probabilities that differ by a factor of up
+        # to 1 + e change every entry of the stationary distribution by at most (1 + e)^(2 n).
+        terms = int(np.diff(P.indptr).max()) + 4
+        self.slip = self.apart + (self.n + 9 + terms) * EPS
+        self.pi = self._stationary() * (1 + 3 * self.n * (self.apart + terms * EPS))
         self._windows, self._growth, self._beyond, self._ends = {}, {}, {}, {}
 
     def _stationary(self) -> np.ndarray:
-        """An upper bound on every entry of the stationary distribution, at most 1e-9 too large in
-        relative terms, except for entries near the rounding error.
+        """An upper bound on every entry of the stationary distribution. It is a few 1e-9 too large in
+        relative terms, and more for tiny entries and for chains that almost never leave a set of
+        states.
 
         With 0 a frequent state, pi(s) / pi(0) is the smallest v >= 0 with
         v(s) = P(0, s) + sum_{r != 0} v(r) P(r, s). Every v that is at least the right-hand side
@@ -215,10 +218,10 @@ class Module:
                 G = (G + new / r.max()) / 2                 # with a period, a full step goes round
                 G /= G.max()
             G = G / G.min()
-            m = float((A @ G / G).max()) * (1 + 2 * self.slip)
+            m = float((A @ G / G).max()) * (1 + 2 * self.slip + 4 * EPS * (theta * self.most + 2))
             if not (np.isfinite(m) and np.isfinite(G).all()):
                 raise OverflowError("no bound on the growth")
-            self._growth[theta] = log(m), G
+            self._growth[theta] = log(m) * (1 + 4 * EPS) + 4 * EPS, G
         return self._growth[theta]
 
     def beyond(self, horizon: int, theta: float, phase: int = 0) -> tuple[float, float]:
@@ -227,12 +230,16 @@ class Module:
         key = horizon, theta, phase % self.phases
         if key not in self._beyond:
             m, G = self.growth(theta)
-            y, size = self._start(phase) * np.exp(theta * self.sent), 0.0
+            y, size, peak = self._start(phase) * np.exp(theta * self.sent), 0.0, 0.0
             into = (self.P @ sp.diags(np.exp(theta * self.sent))).T.tocsr()
-            for _ in range(horizon - 1):
-                y = into @ y
+            for step in range(horizon):
+                y = into @ y if step else y                 # scaled at once: the next step can overflow
                 size, y = size + log(y.sum()), y / y.sum()
-            x = size + log(float(y @ G)) + 4 * horizon * self.slip
+                peak = max(peak, abs(size))
+            x = size + log(float(y @ G)) + 4 * horizon * (self.slip +
+                                                          EPS * (peak + theta * self.most + 2))
+            if not np.isfinite(x):
+                raise OverflowError("no bound on the long windows")
             self._beyond[key] = x, m
         return self._beyond[key]
 
@@ -264,6 +271,7 @@ class Link:
         self.top = top = sum(n * a.most for a, n, _ in modules)
         for n in range(1, horizon + 1):
             size = 2 ** int(np.ceil(np.log2(top * n + 2)))
+            sums = 2 * size * (1 + 3 * theta) * EPS          # for the sums over the law, and its tilt
             start, low = np.minimum(b + rate * n, size), np.zeros(most + 1)
             for phase in self.phases:
                 total, law, room = self._law(n, theta, size, phase)
@@ -272,15 +280,16 @@ class Link:
                 extra = np.prod([a.windows(horizon, phase + z)[n - 1].sum() ** m
                                  for a, m, z in modules]) - 1
                 slack = np.exp(np.minimum(room - theta * (b + rate * n), 700)) / (1 - exp(-theta))
-                low += np.maximum(above[start] * (1 - size * EPS) - slack - max(extra, 0), 0)
+                low += np.maximum(above[start] * (1 - sums) - slack - max(extra, 0), 0)
                 for D, row in enumerate(law, rate + 1):             # b <= S_n < b + D - rate
                     c = np.append(row[::-1].cumsum()[::-1], 0.0)
                     self.high += (c[start] - c[np.minimum(start + D - rate, size)] +
-                                  2 * size * EPS * c[start] + slack) / len(self.phases)
+                                  sums * c[start] + slack) / len(self.phases)
             self.low = np.maximum(self.low, low / len(self.phases))
             self._later[n] = self.high
-        self.high += self._beyond(b, horizon)
-        self._later = self.high - self._later + 4 * horizon * EPS * self.high       # rounding of the sums
+        added = 2 * (horizon * len(self.phases) * max(top - rate, 0) + 2) * EPS         # to `high` so far
+        self.high = self.high * (1 + added) + self._beyond(b, horizon)
+        self._later = self.high - self._later + added * self.high
         self.high[0] = self.low[0] = 1.0
         if not (np.isfinite(self.high).all() and np.isfinite(self.low).all()):
             raise OverflowError("no bound within the range of the numbers")
@@ -310,7 +319,9 @@ class Link:
         return t
 
     def _spare(self, theta: float) -> float:
-        return theta * self.rate - sum(n * a.growth(theta)[0] for a, n, _ in self.modules)
+        """At most theta * rate - log m for the whole network."""
+        out, into = theta * self.rate, sum(n * a.growth(theta)[0] for a, n, _ in self.modules)
+        return out - into - 8 * EPS * (out + into)
 
     def _law(self, n: int, theta: float, size: int,
              phase: int) -> tuple[np.ndarray, np.ndarray, float]:
@@ -345,7 +356,7 @@ class Link:
         back = np.exp(np.minimum(scale - theta * np.arange(size), 700))
         back[:n * self.rate] = 0.0
         law *= back
-        return law[0], law[1:], scale + log(size * len(Z) * EPS)
+        return law[0], law[1:], scale + log(max(size, 64) * len(Z) * EPS)
 
     def standard(self, b) -> np.ndarray:
         """For comparison: the bound of stochastic network calculus for such programs, which uses
@@ -357,13 +368,14 @@ class Link:
         With `first`, the window of the horizon counts too."""
         best, top = np.ones(len(b)), self._theta()
         for theta in top * np.linspace(0.1, 1.0, 19):
-            m = exp(min(-self._spare(theta), 1))
-            if m < 1 - 1e-9:
-                x = max(sum(n * a.beyond(horizon, float(theta), phase + z)[0]
-                            for a, n, z in self.modules) for phase in self.phases)
-                x = x - theta * (self.rate * horizon + b)
-                best = np.minimum(best, np.exp(np.minimum(x, 700)) * (1 if first else m) / (1 - m)
-                                  * (1 + 1e-9))
+            spare = self._spare(theta)
+            if spare > 1e-9:
+                x = np.max([sum(n * a.beyond(horizon, float(theta), phase + z)[0]
+                                for a, n, z in self.modules) for phase in self.phases])
+                out = theta * (self.rate * horizon + b)
+                x = x - out + 8 * EPS * (abs(x) + out)
+                best = np.minimum(best, np.exp(np.minimum(x, 700)) * (1 if first else exp(-spare))
+                                  / -expm1(-spare) * (1 + 1e-9))
         return best
 
     def buffer(self, chance: float) -> int | None:
@@ -376,7 +388,8 @@ class Link:
         after it has sent.
 
         Suppose the link loses at least j packets in a step. Go back in time from there to the last
-        step after which it was empty, n steps ago. It held at most `room` packets in between and was
+        step after which it was empty, n steps ago. In the long run there is one, because less than
+        `rate` packets arrive per step on average. The link held at most `room` packets in between and was
         never empty, so S_m >= j for all m <= n, and S_n >= room + j. Hence some n has
 
             S_n >= room + j > S_m >= j   for all 0 < m < n,
@@ -386,12 +399,12 @@ class Link:
         the transform has at most `cells` entries. For windows of more than `longest` steps, and for
         all with `newest` = 0, it only uses S_(n-1) < room + j. That is the sum of P(q >= room + j) for
         a link with unlimited space. For `newest` > 0 and a link without room, only n = 1 is left, and
-        the result is exact up to rounding."""
+        the result is as exact as the stationary distributions."""
         most = self.top - self.rate
         if room + most >= len(self.high):
             raise ValueError("the bounds do not reach that far")
         quick = float(self.high[room + 1:room + most + 1].sum()) * (1 + 1e-12)
-        if not newest:
+        if not newest or longest < 1:
             return quick
         rest = self._later[:, room + 1:room + most + 1].sum(axis=1) * (1 + 1e-12)
         theta, total, paths = self._theta(), 0.0, {}

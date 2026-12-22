@@ -557,8 +557,9 @@ clock. The contract has one distribution per phase, and the bounds are averages 
 
 **The loss of the whole network.** A link that can keep K packets after it has sent loses packets only
 when it is full and more arrive. Suppose that it loses at least j packets in a step. Go back in time
-from there to the last step after which it was empty, n steps ago. In between it held at most K packets
-and was never empty. With Sₘ for the arrivals of the last m steps minus what the link can send in them,
+from there to the last step after which it was empty, n steps ago. In the long run there is one,
+because less arrives on average than the link can send. In between it held at most K packets and was
+never empty. With Sₘ for the arrivals of the last m steps minus what the link can send in them,
 Sₘ is then at least j for every m up to n, and Sₙ is at least K + j. Hence some n has
 
 Sₙ ≥ K + j > Sₘ ≥ j   for all 0 < m < n,
@@ -567,7 +568,8 @@ and the packets lost per step are at most the sum of these chances over n and j.
 conditions for m = n − 1 and for the newest two steps, m = 1 and 2. For this, the contract of a program
 also gives the packets of each of its last two steps. In long windows of large networks, the proof
 only uses the newest step, or none, to keep the transforms small. For a link that keeps nothing, only
-n = 1 is left, and the bound is exact up to rounding.
+n = 1 is left, and the bound is as exact as the bounds on the switches' stationary distributions, which
+are a few 10⁻⁹ too large in relative terms here.
 
 [`network_loss.py`](../../experiments/certsyn/network_loss.py) adds the loss at the switches. It
 finds the smallest K for which flow 0 is proved to lose at most one packet in 100,000 in all. The
@@ -746,8 +748,11 @@ losses at the switch. The bound for the shared link is not checked in Lean.
 - **Losses at a shared link.** An independent review recomputed the losses of section 10 with its own
   chain of the switch and its own code. It also compared the bounds with exact solutions in 3,532 cases
   on random small networks, and none was on the wrong side. The sharper bound on the loss came after
-  that review. The review's exact solver finds none of its values on the wrong side in 2,340 further
-  cases.
+  that review. A second one worked out the argument on its own, compared the bound with true losses to
+  60 digits in 39,680 cases on random small networks, and found none on the wrong side. It recomputed
+  every buffer in the tables of network losses from hand-written chains and without transforms, except
+  in the smallest part, the tail. It also derived a bound for every rounding allowance in
+  `compose.py`. The allowances there follow its findings.
   [`loss_check.py`](../../experiments/certsyn/loss_check.py) brackets the losses of the finished
   programs.
 - **Rejected files.** [`tests/test_exact.py`](../../tests/test_exact.py) changes a bound, a probability
@@ -783,6 +788,9 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   cycle has no period, but two switches that run it stay in step, or out of step, for a very long time,
   and the bounds say nothing about that time. The programs of `budget_study.py` forget their start
   by a factor of e every 55 to 111 steps.
+- The rounding errors of the fast Fourier transforms are assumed to stay within a few units in the last
+  place for each doubling of the length. The library does not guarantee this. In measurements, the
+  errors are below 2% of what the proofs allow for them.
 - The bound for a shared link assumes that the switches are independent, given the phase of a clock if
   they share one, and that packets reach the link in the step in which they are sent. Packets that the
   link loses are gone. Senders that repeat them or slow down are not modelled.

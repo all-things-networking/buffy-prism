@@ -226,6 +226,36 @@ def test_sharper_losses_on_random_networks():
             seen += 1
 
 
+def test_bursts_that_overflow_in_two_steps():
+    """A program with a clock sends 340 packets in each of 6 slots and 360 in each of the next 6. For
+    large tilts, two steps are out of the range of the numbers."""
+    m = Module(np.roll(np.eye(12), 1, axis=1), np.repeat([340, 360], 6), np.arange(12))
+    q, held = np.zeros(4, int), []                          # room for 45, 50 and 200 packets, and no limit
+    room, lost = np.array([45, 50, 200, 10**6]), np.zeros(4)
+    for t in range(240):
+        q = np.maximum(q + (340 if t % 12 < 6 else 360) - 351, 0)
+        lost += np.maximum(q - room, 0) * (t >= 120) / 120
+        q = np.minimum(q, room)
+        held += [q[3]] * (t >= 120)
+    for horizon in (2, 5):
+        link = Link([(m, 1, 0)], 351, most=60, horizon=horizon)
+        assert all(link.high[b] >= np.mean(np.array(held) >= b) for b in range(61))
+        for K, true in zip(room[:2], lost):
+            assert min(link.lost(K), link.lost(K, 2)) >= true > 0
+
+
+def test_many_tiny_probabilities():
+    """3,000 moves of probability 5e-17 are lost in a sum with a large one, one at a time."""
+    tiny, k = 5e-17, 3000
+    P = sp.lil_matrix((k + 2, k + 2))
+    P[:, 0], P[0, 1] = 1.0, 0.0
+    big = 1 - k * tiny
+    P[0, 0], P[0, 1], P[0, 2:] = big / 2, big / 2, tiny
+    m = Module(P.tocsr(), np.r_[0, np.ones(k + 1, int)])
+    assert m.slip > k * np.finfo(float).eps
+    assert m.pi[m.sent == 1].sum() >= (big / 2 + k * tiny) / (1 + big / 2 + k * tiny)
+
+
 def test_losing_packets_at_the_switches_does_not_help():
     """The bound on the loss of the whole network is smallest if the switches lose nothing."""
     rng = np.random.default_rng(2)
