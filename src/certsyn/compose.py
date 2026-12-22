@@ -264,6 +264,23 @@ class Module:
         return self._beyond[key]
 
 
+def _tilted(f: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, float]:
+    """f * exp(y) divided by its sum, and the log of that sum. y belongs to the last axis of f, and grows
+    with the packets.
+
+    The factors are taken relative to the largest term. Relative to the last one, a program that rarely
+    sends its maximum gives a sum of 0. If f is below 1e-250 at the largest term, all of f is first
+    multiplied by a power of two, which is exact, so that no term near the largest one loses digits."""
+    some = f.reshape(-1, f.shape[-1]).sum(axis=0)
+    with np.errstate(divide="ignore"):
+        at = int((np.log(some) + y).argmax())
+    up = 1000 if some[at] < 1e-250 else 0
+    half = np.exp(np.where(some > 0, y - y[at], 0.0) / 2)          # the square can overflow
+    g = f * 2.0 ** up * half * half
+    weight = float(g.sum())
+    return g / weight, log(weight) - up * log(2) + y[at]
+
+
 class Link:
     """A link that sends `rate` packets per step, fed by `modules`, a list of (module, count) or,
     for programs with a clock, (module, count, how far its clock is ahead).
@@ -275,6 +292,8 @@ class Link:
                  longer: float = 1e-8):
         if any(a.phases > 1 and not ahead for a, _, *ahead in modules):
             raise ValueError("say how far the clock of each program is ahead")
+        if any(a.phases > 1 for a, *_ in modules) and any(isinstance(a, Upstream) for a, *_ in modules):
+            raise ValueError("programs with a clock are not supported on a path")
         self.modules = modules = [(a, n, *(ahead or [0])) for a, n, *ahead in modules]
         self.rate, self.horizon = rate, horizon or 125
         self.phases = self._phases()
@@ -309,7 +328,8 @@ class Link:
                 self.low = np.maximum(self.low, low / len(self.phases))
             self._later[n] = self.high
         added = 2 * (horizon * len(self.phases) * max(top - rate, 0) + 2) * EPS         # to `high` so far
-        self.high = self.high * (1 + added) + self._beyond(b, horizon)
+        # The last term covers probabilities that are too small for the numbers and count as 0.
+        self.high = self.high * (1 + added) + self._beyond(b, horizon) + 1e-300
         self._later = self.high - self._later + added * self.high
         self.high[0] = self.low[0] = 1.0
         if not (np.isfinite(self.high).all() and np.isfinite(self.low).all()):
@@ -353,14 +373,9 @@ class Link:
         Z, scale = np.ones((1, size // 2 + 1), complex), 0.0
         for a, count, ahead in self.modules:
             f = a.windows(self.horizon, phase + ahead)[n - 1][:, :n * a.most + 1]
-            y, some = theta * np.arange(f.shape[1]), f.sum(axis=0)
-            with np.errstate(divide="ignore"):
-                at = int((np.log(some) + y).argmax())
-            half = np.exp(np.where(some > 0, y - y[at], 0.0) / 2)      # the square can overflow
-            f = f * half * half
-            weight = f.sum()
-            h = np.fft.rfft(f / weight, size, axis=1)
-            scale += count * (log(weight) + y[at])
+            f, weight = _tilted(f, theta * np.arange(f.shape[1]))
+            h = np.fft.rfft(f, size, axis=1)
+            scale += count * weight
             if len(h) == 2:                            # a power of h[0] + h[1] x
                 up = [np.ones_like(h)]
                 for _ in range(count):
@@ -564,6 +579,13 @@ class Upstream:
     has a first window with sum X + ... - n * its rate >= b, and there X grows by at most
     max(min(rate, q + a), X - (n - 1) * rate) through the oldest step, in which a packets arrive.
 
+    If a module is itself `Upstream`, the same argument runs on other arrivals. Fix the last step of all
+    windows, and let Y_k be that module's own X for the last k steps. Y_k - Y_(k-1) is between 0 and its rate,
+    so these differences are a sequence of arrivals, and it brings at least as many packets in the last k steps
+    as really came, for every k. So the queue at the end is at least the true one. M, the first window and
+    the bound on the oldest step refer to this sequence. With M taken from the true arrivals, X could grow
+    by more than the bound in one step.
+
     For the longer windows, let h be the product of the functions G of the programs. One step of the
     link gives, with K = E exp(theta q) h,
 
@@ -611,8 +633,9 @@ class Upstream:
                     slack = 1e-9 + 4 * sum(n for _, n in self.modules) * (len(f) + 4) * EPS
                     K = min(K, log(idle)) + slack
                 else:
-                    K += log(-expm1(-theta * self.rate)) + 1e-12
-                out = max(K - log(-expm1(-spare * (1 - 1e-9))), 0.0), m, c
+                    K += log(-expm1(-theta * self.rate))
+                spare -= 8 * EPS * (theta * self.rate + m)
+                out = max(K - log(-expm1(-spare)) + 1e-12, 0.0), m, c
             self._potential[theta, horizon] = out
         return self._potential[theta, horizon]
 
@@ -675,7 +698,7 @@ class Upstream:
         def weights(chosen):
             return np.fft.ifft2(chosen.astype(float))
         both = {1: (np.fft.ifft(j <= r), np.fft.ifft(j > r)), 2: (weights(calm), weights(burst))}
-        walks = [_Walk(a, reach, self.newest) for a, _ in self.modules]
+        walks, count = [_Walk(a, reach, self.newest) for a, _ in self.modules], sum(n for _, n in self.modules)
         for k in range(1, reach + 1):
             near = 2 if self.newest == 2 and J ** 4 * (self.top * k + 1) <= self.cells else 1
             size = scipy.fft.next_fast_len(self.top * k + 1, True)
@@ -683,18 +706,15 @@ class Upstream:
             for theta in (0.0, tilt / 2):
                 # Z[older steps, oldest step, the step after it, frequency of the total]
                 shape = (J,) * near + (J,) + ((J,) if near == 2 else ()) + (size // 2 + 1,)
-                Z, scale, count = np.ones(shape, complex), 0.0, 0
+                Z, scale = np.ones(shape, complex), 0.0
                 for walk, (a, n) in zip(walks, self.modules):
                     f = walk.law(k, near)                          # [older, oldest, after it, total]
-                    y = theta * np.arange(f.shape[-1])
-                    g = f * np.exp(y - y[-1])
-                    weight = float(g.sum())
-                    h = scipy.fft.rfft(g / weight, size, axis=-1)
+                    f, weight = _tilted(f, theta * np.arange(f.shape[-1]))
+                    h = scipy.fft.rfft(f, size, axis=-1)
                     for axis in range(h.ndim - 1):
                         h = np.moveaxis(np.tensordot(at[:, :a.most + 1], h, (1, axis)), 0, axis)
                     Z *= _power(h, n)
-                    scale += n * (log(weight) + y[-1])
-                    count += n
+                    scale += n * weight
                 older, oldest = both[near]
                 Z = np.tensordot(older, Z, near)                                  # [oldest, (after), total]
                 size_older = abs(older).sum()
@@ -710,7 +730,8 @@ class Upstream:
                 error = (count + 2) * one * size_older * max(1.0, abs(oldest).sum()) * 4
                 laws = np.maximum(laws, 0.0) + error
                 y = np.arange(laws.shape[1])
-                laws = laws * np.exp(np.minimum(scale - theta * y, 700)) * (1 + 1e-12)
+                laws = laws * np.exp(np.minimum(scale - theta * y, 700))
+                laws *= 1 + 32 * EPS * (theta * self.top * k + 8 * count)           # for the tilt and `scale`
                 best = laws if best is None else np.minimum(best, laws)
             cut = np.zeros((J + 1, r * k + 1))
             keep = min(best.shape[1], r * k + 1)
@@ -719,12 +740,16 @@ class Upstream:
                 cut[:, -1] += best[:, keep:].sum(axis=1) * (1 + best.shape[1] * EPS)
             # The error above is the same for all totals, and the next link weighs them exponentially.
             # So rare totals y are also bounded by E exp(theta * (total - y)) for several theta.
-            cap = np.zeros((len(self._steep), 1))
+            tilts = self._steep[:, None]
+            cap, off = np.zeros((len(tilts), 1)), tilts * r * k
             for walk, (_, n) in zip(walks, self.modules):
                 f = walk.V.sum(axis=tuple(range(5))) * walk.slip
-                y = self._steep[:, None] * np.arange(len(f))
-                cap += n * (np.log((f * np.exp(y - y[:, -1:])).sum(axis=1, keepdims=True)) + y[:, -1:])
-            cap = (cap - self._steep[:, None] * np.arange(r * k + 1)).min(axis=0)
+                with np.errstate(divide="ignore"):
+                    y = np.log(f) + tilts * np.arange(len(f))
+                peak = y.max(axis=1, keepdims=True)
+                cap += n * (np.log(np.exp(y - peak).sum(axis=1, keepdims=True)) + peak)
+                off = off + n * (750 + len(f) + tilts * len(f))
+            cap = (cap + 8 * EPS * off - tilts * np.arange(r * k + 1)).min(axis=0)
             cut = np.minimum(cut, np.exp(np.minimum(cap, 0)) * (1 + 1e-9))
             yield cut[:J], cut[J], cut[r + 1:J].sum(axis=0) * (1 + J * EPS)
 
@@ -773,6 +798,9 @@ class _Walk:
         first = np.stack([a.pi * r for r in self.rows], axis=1)                 # [state, far step]
         self.V = self._step(first[:, None, :, None], 1)                         # [state, near, far, total = 0]
         self.V = self.V.reshape(a.n, self.J, self.J, 1)
+        self.near = newest                                         # with 1, the steps further off are summed
+        if newest == 1:
+            self.V = self.V.sum(axis=2, keepdims=True)
 
     def _step(self, V: np.ndarray, axis: int) -> np.ndarray:
         """One step of the chain, whose packets are noted along `axis`."""
@@ -792,14 +820,14 @@ class _Walk:
             self.k += 1
             if self.k == 1:                                        # the oldest step of the window
                 V = self._step(self.V[:, :, :, None, None, :], 3)              # [s, near, far, oldest, 1, 0]
-                W = np.zeros((a.n, J, J, J, J, J))
+                W = np.zeros((a.n, J, V.shape[2], J, J if self.near == 2 else 1, J))
                 for j, r in enumerate(self.rows):
                     W[r, :, :, j, 0, j] = V[r, :, :, j, 0, 0]
             else:
                 U = (a.P.T.tocsr() @ self.V.reshape(a.n, -1)).reshape(self.V.shape)
                 W = np.zeros((*U.shape[:-1], U.shape[-1] + a.most))
                 for j, r in enumerate(self.rows):
-                    if self.k == 2:                                # note the step after the oldest one
+                    if self.k == 2 and self.near == 2:             # note the step after the oldest one
                         W[r, :, :, :, j, j:j + U.shape[-1]] = U[r][:, :, :, :, 0]
                     else:
                         W[r, ..., j:j + U.shape[-1]] = U[r]

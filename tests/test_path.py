@@ -130,9 +130,51 @@ def test_a_first_link_without_a_queue():
     assert seen.sum() > 5 and (abs(path.high[seen] / direct.high[seen] - 1) < 1e-3).all()
 
 
+def long_windows(P, sent, count, horizon, cap=25):
+    """What a link of rate 1 sends in up to `horizon` steps, from a chain that counts it, and the contract."""
+    contract = Upstream([(Module(P, sent), count)], 1).windows(horizon)
+    Q, d = np.ones((1, 1)), np.zeros(1, int)
+    for _ in range(count):
+        Q, d = np.kron(Q, P), np.add.outer(d, sent).ravel()
+
+    def step(v):                                                   # [state, held, ...]: without and with a packet sent
+        y, idle, busy = np.tensordot(Q.T, v, 1), np.zeros_like(v), np.zeros_like(v)
+        for i, new in enumerate(d):
+            for q in range(cap + 1):
+                if q + new:
+                    busy[i, min(q + new - 1, cap)] += y[i, q]
+                else:
+                    idle[i, 0] += y[i, q]
+        return idle, busy
+
+    v = np.zeros((len(d), cap + 1))
+    v[:, 0] = np.linalg.matrix_power(Q, 30_000)[0]
+    for _ in range(4000):
+        v = sum(step(v))
+    v = v[..., None] * np.eye(1, horizon + 2)[0]
+    for n in range(1, horizon + 1):
+        v, busy = step(v)
+        v[..., 1:] += busy[..., :-1]
+        true = v.sum(axis=(0, 1))[::-1].cumsum()[::-1][:n + 1]
+        high = contract[n - 1][:, :n + 1].sum(axis=0)[::-1].cumsum()[::-1]
+        seen = true > 1e-12
+        assert (high[seen] >= true[seen] * (1 - 1e-7)).all(), n
+
+
+def test_long_windows_of_paced_senders():
+    """Senders that never send in two steps in a row."""
+    long_windows(np.array([[0.97, 0.03, 0], [0.05, 0.095, 0.855], [0.05, 0.95, 0]]), np.array([0, 0, 1]), 3, 300)
+
+
+def test_long_windows_of_rare_senders():
+    long_windows(np.array([[0.98, 0.02], [0.98, 0.02]]), np.array([0, 1]), 2, 500, 10)
+
+
 def test_overload_and_clocks_are_refused():
     p, ticks = Module([[0.1, 0.9], [0.1, 0.9]], [0, 1]), Module([[0, 1], [1, 0]], [0, 1], [0, 1])
-    for make in (lambda: Upstream([(p, 2)], 1), lambda: Upstream([(ticks, 1)], 1)):
+    rare = Upstream([(Module([[0.9, 0.1], [0.9, 0.1]], [0, 1]), 2)], 1)
+    for make in (lambda: Upstream([(p, 2)], 1), lambda: Upstream([(ticks, 1)], 1),
+                 lambda: Link([(ticks, 1, 0), (rare, 1)], 1)):
         try:
             make()
         except ValueError:

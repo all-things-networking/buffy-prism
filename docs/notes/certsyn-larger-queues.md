@@ -681,10 +681,12 @@ packets in the window. Both q and A depend on the switches, and q also depends o
 states of the switches. Now q is the largest S_M, where S_M is what arrived in the M steps before
 the window minus M · r. Take the smallest M that attains it. Then
 
-- q + A is what arrives in one window of M + n steps, minus M · r. This is a statement about independent
-  switches, and their contracts give its distribution.
+- q + A is what arrives in one window of M + n steps, minus M · r. The programs that feed the link are
+  independent, and their contracts give its distribution.
 - M is the start of a burst: S_M is larger than every S_m with m < M, and no S_m with m > M is larger.
-  The proof keeps these conditions for the two steps on either side of M.
+  The proof keeps these conditions for the two steps on either side of M in short windows, and for one
+  step on either side in longer ones, where two would take too much memory. With eight switches, short
+  means up to 79 steps, and with 16 up to 3.
 
 Adding up the chances over M gives a bound on the distribution of X. Without the conditions, a long
 burst would count once for every step at which it could have started.
@@ -692,6 +694,13 @@ burst would count once for every step at which it could have started.
 The next link uses this contract in place of a switch. For its own proof it has to know how much of
 X belongs to the oldest step of the window. That is at most the larger of min(r, q + a) and X − (n −
 1) · r, where a is what arrives in that step.
+
+**A link that is fed by another link.** Here the argument runs on a different sequence of arrivals. Fix the
+last step of all windows, and let Y_k be the first link's X for the last k steps. Y_k grows by between 0
+and r when k grows by one, so its differences are a possible sequence of arrivals. In the last k steps,
+it brings at least as many packets as the first link really sent, for every k. So the queue it causes
+is at least the true one, and M, the windows and the bound on the oldest step all refer to this
+sequence. With M taken from the true arrivals, the bound on the oldest step would be wrong.
 
 For windows beyond the horizon, one exponential bound covers the queues of both links together. The
 contract also holds if the first link has little space and loses packets, because it then sends
@@ -716,14 +725,14 @@ for the last link with 2 × 10⁸ to 10⁹ steps of a simulator written by hand
 
 A proof takes 4 to 10 seconds. The register spaces the packets of a switch out, so its bursts are
 short, and the bounds are almost exact. Without a register the bounds are looser for rare events.
-Most of that comes from the conditions on M, which only look two steps to either side. With several
+Most of that comes from the conditions on M, which only look one or two steps to either side. With several
 first links, or a third link, the contracts multiply this slack. The contract of a link that is fed
 by another link only uses the condition on one side.
 
 **Limits.** The bounds are upper bounds only, so they do not say how much smaller a buffer could be.
 Programs with a clock are not supported on a path, and neither is the sharper bound on lost packets.
 The switches have to be independent, and every link has to be fed by switches or by links before it.
-The argument and its rounding allowances have not been reviewed independently.
+Section 15 says what an independent review of this argument covered.
 
 ## 12. How long packets wait
 
@@ -754,6 +763,11 @@ sections 10 and 11 only grow if a program sends more. So the proof lets the pack
 send in every step. What remains depends on the other switches only. Between two links, the first
 link is taken to send at its full rate.
 
+From some j on, the proof can also use the single chance P(Y ≥ j) for all the terms together. This is
+sound even for a bound at a fixed time, although the packet reaches the second link at a time that
+depends on X. A link sends at most r packets per step. So if it is too full for a later j, it is also too
+full for the first one, at the one fixed time that belongs to that j.
+
 **Results.** These are the networks of section 11 and the same simulations, with 10⁹ to 4 × 10⁹
 packets ([`delay_study.py`](../../experiments/certsyn/delay_study.py)). "Wait of all but 10⁻⁶" is
 the smallest w for which at most one packet in a million waits longer, in steps:
@@ -769,7 +783,7 @@ the smallest w for which at most one packet in a million waits longer, in steps:
 | three links in a row | without a register | 64 (62) | 85 (82) | 2.0 |
 | | with a register | 54 (53) | 61 (60) | 2.2 |
 
-A proof takes between 20 seconds and a minute. Almost all of the waiting happens at the switch,
+A proof takes between 15 and 50 seconds. Almost all of the waiting happens at the switch,
 where the proof is exact. That is why the totals are so close.
 
 The register changes the shape of the waiting time. The average packet waits longer, 19 steps in
@@ -783,7 +797,8 @@ or two steps there, the bound is up to 10 times the simulated value for two link
 packet rarely waits at both links. The third kind of bound also needs many switches per link. With
 two or three of them, a scheduler that sends all the time fills the link by itself, and the total
 becomes looser. The waits are not a goal of the search yet: certsyn proves them for finished
-programs. This argument has not been reviewed independently.
+programs. A scheduler that sends less than about one packet in 10⁹ steps is refused. Section 15 says
+what an independent review of this argument covered.
 
 ## 13. Templates on large queues
 
@@ -881,12 +896,22 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   programs.
 - **Links in a row.** [`tests/test_path.py`](../../tests/test_path.py) compares the bounds with exact
   chains of small networks: random programs and rates, two first links, and three links in a row. None is
-  below the true chance. For chances of at least 10⁻⁶, the largest ratio is 11.6.
+  below the true chance. For chances of at least 10⁻⁶, the largest ratio is 11.6. Two more tests count
+  what a link sends in up to 300 and 500 steps, for senders that pace their packets and for senders that
+  rarely send.
 - **Waiting times.** [`tests/test_delay.py`](../../tests/test_delay.py) follows a packet through the
   exact chain of small random networks, and no bound is below the true chance. For the scheduler
   without a register, it also computes the wait at the switch from a step written by hand. The
   proved chances are above that by at most 10⁻⁸. The simulations scatter around them, within three
   standard errors.
+- **Review of sections 11 and 12.** An independent review derived both arguments on paper and went
+  through every rounding allowance in the new code. With its own code, and without Buffy, it recomputed
+  every proved buffer and wait in the tables, and all agree. It compared the queue bounds with exact
+  chains in 1,404 cases, and the waits in 2,027 small networks. It found one serious error: a number that
+  became too small for floating point could put the contract of a link below the truth in long windows.
+  For senders that never send twice in a row, that began at about 120 steps. For the two schedulers in
+  the tables it would begin at about 1,000 and 2,800 steps, and their proofs use at most 500. The code
+  follows the findings, and the tests cover them.
 - **Rejected files.** [`tests/test_exact.py`](../../tests/test_exact.py) changes a bound, a probability
   or a next state in a certificate file, and the checker of section 14 rejects each one.
 - **Identities.** [`tests/test_guide.py`](../../tests/test_guide.py) checks the regret identity, the

@@ -21,6 +21,12 @@ many packets, can only become more likely if a source sends more. So
   after the switch     let the packet's own scheduler send as much as it can in every step
 
 and the rest of the network is independent of the packet's past.
+
+From some j on, `add` can also use the single chance P(Y >= j) for all the terms together. For the average
+packet this is clear. For a packet that comes to the first place at a time t that does not depend on
+the queues, Y >= i and X = w + 1 - i mean that the second link holds more than (i - 1) * rate packets
+at time t + w + 1 - i. It sends at most `rate` per step, so it holds more than (j - 1) * rate at time
+t + w + 1 - j, for all i >= j. That is one event at one fixed time.
 """
 
 from __future__ import annotations
@@ -55,7 +61,8 @@ def switch(P, queue: np.ndarray, sent: np.ndarray, most: int) -> tuple[np.ndarra
         new = (p <= queue[E.col]) & (p > queue[E.col] - came)
         at[:, p] = np.bincount(E.col[new], flow[new], n)
     # Packets sent per step, from below: the bounds on the other states are upper bounds, with total 1.
-    rate = sum(1.0 - float(pi[sent < k].sum()) for k in range(1, int(sent.max()) + 1)) * (1 - 1e-11)
+    rate = sum(1.0 - float(pi[sent < k].sum()) - 2 * n * EPS for k in range(1, int(sent.max()) + 1))
+    rate *= 1 - 1e-12
     if rate <= 0:
         raise ValueError("no packets are sent")
     gone = float(flow @ np.maximum(came - queue[E.col], 0))        # sent in the step in which they came
@@ -66,7 +73,7 @@ def switch(P, queue: np.ndarray, sent: np.ndarray, most: int) -> tuple[np.ndarra
         out[w], exactly[w] = at.sum() * slack, gone * slack
         moved = T @ at
         at = np.zeros_like(at)
-        for k in np.unique(sent):
+        for k in np.unique(sent[sent <= top]):                     # more than `top` leave nothing behind
             rows = sent == k
             at[rows, 1:top + 1 - k] = moved[rows, 1 + k:]
         gone = sum(float(moved[sent == k, 1:1 + k].sum()) for k in np.unique(sent))
@@ -89,7 +96,7 @@ def add(exactly: np.ndarray, first: np.ndarray, second: np.ndarray, apart: np.nd
 def _over(link: Link, most: int, packets: int = 0, sent: float = 1.0) -> np.ndarray:
     """[w]: a bound on the chance that a packet waits more than w steps at the link. With `packets`, it is for
     the average packet of a group that brings at most so many in one step, and at least `sent` on average.
-    Otherwise it is for a packet that comes at a time that does not depend on the queue."""
+    Otherwise it is for a time that does not depend on the queue, and a packet that comes then."""
     high = np.append(np.minimum.accumulate(link.high), link.high[-1])
     at = np.minimum(np.arange(most + 1) * link.rate + 1, len(high) - 1)
     if not packets:
@@ -110,6 +117,8 @@ def links(own: Module, count: int, path: list, most: int, held: int = 100,
         feeds = [(own, count)] if not free else [(own, count - 1), (always(own.most), 1)][count == 1:]
         # The bounds on the stationary distribution are upper bounds with a total just above 1.
         sent = count * (own.mean - 2 * own.most * max(float(own.pi.sum()) - 1, 0.0)) * (1 - 1e-9)
+        if sent <= 0:
+            raise ValueError("the scheduler sends too rarely for a bound on its average packet")
         total, brought, before = None, count * own.most, None
         for others, rate in path:
             if free and sum(n * a.mean for a, n in feeds + others) >= full * rate:

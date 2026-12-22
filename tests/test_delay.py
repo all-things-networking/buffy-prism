@@ -229,6 +229,22 @@ def test_the_scheduler_by_hand(most=100):
     assert (proved < true * (1 + 2e-5))[true > 1e-6].all()
 
 
+def test_more_packets_in_a_step_than_the_queue_holds():
+    """Three packets come one by one, then two more, and all five leave at once."""
+    P = np.array([[.5, .5, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0], [0, 0, 0, 0, 1], [1, 0, 0, 0, 0]])
+    longer, exactly = delay.switch(P, np.array([0, 1, 2, 3, 0]), np.array([0, 0, 0, 0, 5]), 4)
+    assert np.allclose(longer, [.6, .4, .2, 0, 0], atol=1e-7) and np.allclose(exactly, [.4, .2, .2, .2, 0], atol=1e-7)
+
+
+def test_scheduler_that_almost_never_sends_is_refused():
+    own = Module([[0.6 - 1e-10, 0.4, 1e-10], [0.5, 0.5, 0], [0.5, 0.5, 0]], [0, 0, 1])
+    try:
+        delay.links(own, 2, [([(Module([[0.7, 0.3]] * 2, [0, 1]), 2)], 1)], 3, held=20)
+    except ValueError:
+        return
+    raise AssertionError("not refused")
+
+
 def test_queue_that_loses_track_is_refused():
     try:
         delay.switch(np.array([[0.5, 0.5], [0.5, 0.5]]), np.array([0, 2]), np.array([0, 0]), 5)
