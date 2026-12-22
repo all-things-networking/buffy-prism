@@ -17,7 +17,11 @@
   "rate": 5,
   "tried": 158,
   "seconds": 125.83849906921387,
-  "fixed split": 6
+  "fixed split": 6,
+  "needed": [
+   3,
+   0.0
+  ]
  },
  "16": {
   "thresholds": [
@@ -37,7 +41,11 @@
   "rate": 10,
   "tried": 303,
   "seconds": 180.2401421070099,
-  "fixed split": 6
+  "fixed split": 6,
+  "needed": [
+   5,
+   1.9024716734123005e-06
+  ]
  },
  "32": {
   "thresholds": [
@@ -57,6 +65,10 @@
   "rate": 20,
   "tried": 216,
   "seconds": 119.05793881416321,
-  "fixed split": 8
+  "fixed split": 8,
+  "needed": [
+   6,
+   4.194153209543126e-06
+  ]
  }
 }

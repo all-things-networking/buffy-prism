@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "certsyn")]
 
 from certsyn.analysis import stationary  # noqa: E402
-from certsyn.compose import Link, Module, least  # noqa: E402
+from certsyn.compose import Link, Module, least, least_lost  # noqa: E402
 from certsyn.model import build  # noqa: E402
 
 MODEL = ROOT / "experiments" / "certsyn" / "models" / "edge.buffy"
@@ -170,7 +170,8 @@ def test_losses_at_the_link():
         m, _ = edge(condition, 3, calm=True)
         link = Link([(m, 2)], 1, most=20)
         P, sent = sp.kron(m.P, m.P, format="csr").T.tocsr(), (m.sent[:, None] + m.sent).ravel()
-        for room in (2, 5, 10):
+        alone = float(m.sent @ stationary(m.P)[0])
+        for room in (0, 2, 5, 10):
             x = np.full((room + 1, len(sent)), 1 / (room + 1) / len(sent))
             for _ in range(1000):
                 y, x = (P @ x.T).T, np.zeros_like(x)
@@ -178,7 +179,9 @@ def test_losses_at_the_link():
                     np.add.at(x, np.clip(np.arange(room + 1) + D - 1, 0, room), y * (sent == D))
             exact = float(y[room][sent == 2].sum())       # full, and two packets for one place
             print(f"  room for {room}: {exact:.3e} lost per step, proved {link.lost(room):.3e}")
-            assert exact <= link.lost(room) < 8 * exact
+            low = least_lost([alone] * 2, 1, room)
+            assert low <= exact <= link.lost(room) < 8 * exact
+            assert room or low > 0.999999 * exact       # without room, the bound is exact
 
 
 def test_extreme_programs():

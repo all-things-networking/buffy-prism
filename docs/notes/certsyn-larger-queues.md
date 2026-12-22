@@ -574,11 +574,17 @@ lose at most one packet in 100,000 at its switch:
 | 16 | 1, 15, 24 or 28 packets | 5.8 × 10⁻⁹ | 2.0 × 10⁻⁶ | 5 | 6 | 16 |
 | 32 | 1, 13, 20 or 21 packets | 7.2 × 10⁻¹¹ | 4.3 × 10⁻⁶ | 6 | 8 | 14 |
 
-The search moves loss between the two places. With eight switches, about half of the proved loss is at
-the switch. With 16 and 32 switches almost all of it is at the link, so the switches use lower
+The search moves loss between the two places. With eight switches, about half of the proved loss is
+at the switch. With 16 and 32 switches almost all of it is at the link, so the switches use lower
 thresholds, and packets of flow 0 wait less. A simulation without certsyn agrees with the three
-programs within its noise. These are the best programs that the search found. No lower bound on K is
-proved here.
+programs within its noise.
+
+These three values of K are the smallest possible for independent programs that do not count slots
+of a clock. A program that keeps the limit sends almost half a packet per step on average, so the
+number of switches that send in the same step is at least binomial. If m of them do, the link loses
+at least m minus its rate minus K packets. With one packet of room less, this alone loses more than
+2 in 100,000. For 16 and 32 switches, the proved losses are also within 1% of the least
+possible loss with the same K.
 
 **Related work.** Bounds that treat each source separately and multiply exponential moments are the
 subject of stochastic network calculus. The last column of the first table is a bound of this kind,

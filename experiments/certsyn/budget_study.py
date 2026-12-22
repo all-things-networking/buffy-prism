@@ -20,7 +20,7 @@ from large_search import RESULTS, say
 from network_study import LOSS, RATES, average
 from pacing_study import MODEL, OUT, SIZE, steps, text
 
-from certsyn.compose import Link, Module
+from certsyn.compose import Link, Module, least_lost
 from certsyn.model import build
 
 
@@ -42,6 +42,16 @@ def evaluate(job) -> dict:
     room = next((r for r, x in enumerate(total) if x <= LOSS), None)
     # The total with one packet less says how far the next smaller buffer is.
     return out | {"buffer": room, "total": total[room or 0], "less": total[max((room or 0) - 1, 0)]}
+
+
+def needed(n: int, rate: int) -> tuple[int, float]:
+    """The smallest link buffer for which any independent programs without a period could keep the
+    limit, and the least share of packets that they lose with it. Each switch may lose up to n times
+    the limit if the others lose nothing."""
+    sends = [RATES["drops0"] * (1 - n * LOSS)] * n
+    share = [least_lost(sends, rate, room) / (n * RATES["drops0"]) for room in range(n + 1)]
+    room = next(r for r, x in enumerate(share) if x <= LOSS)
+    return room, share[room]
 
 
 def rank(r: dict) -> tuple:
@@ -72,7 +82,9 @@ def main():
                                       for j, x in enumerate(t)))
                          for t in best for i in range(len(t)) for d in (-3, -1, 1, 3)]
             out[n] = r | {"rate": rate, "tried": len(seen), "seconds": time.time() - began,
-                          "fixed split": seen[start]["buffer"]}
+                          "fixed split": seen[start]["buffer"], "needed": needed(n, rate)}
+            say(f"  {n} switches: every program needs room for at least {out[n]['needed'][0]}, and "
+                f"then loses at least {out[n]['needed'][1]:.2e}")
             body = text(steps(best[0]), "sends in a row", len(best[0]) - 1)
             (RESULTS / f"edge_budget_{n}x{rate}.buffy").write_text(
                 f"// Written by certsyn from {MODEL.name} for {n} switches that share a link of "

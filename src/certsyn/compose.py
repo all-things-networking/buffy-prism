@@ -349,6 +349,19 @@ class Link:
         return int(ok.argmax()) if ok.any() else len(ok)
 
 
+def least_lost(sends, rate: int, room: int) -> float:
+    """A lower bound on the packets lost per step at a link of `rate` packets per step that can keep
+    `room` packets, for all independent programs without a period. `sends` is as in `least`.
+
+    If m programs send in the same step, the link holds at least m packets before it serves, and it
+    loses at least m - rate - room of them."""
+    law = np.ones(1)
+    for p in sends:
+        law = np.convolve(law, [1 - p, p])
+    over = np.maximum(np.arange(len(law)) - rate - room, 0)
+    return float(law @ over) * (1 - 1e-9)             # more than covers the rounding
+
+
 def least(sends, rate: int, chance: float) -> int:
     """No independent programs without a period need less buffer than this at a link of `rate`
     packets per step. Programs that count the slots of a clock can take turns, and need less.
