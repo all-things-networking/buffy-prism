@@ -56,7 +56,7 @@ ARRIVALS = (("{0: 0.4, 1: 0.3, 2: 0.3}",
 def under_load(job) -> list:
     """The losses of flow 0 (in all, at most) and flow 1 if both send f times the modelled traffic."""
     n, r, f = job
-    s = (RESULTS / f"edge_budget_{n}x{r['rate']}.buffy").read_text()
+    s = (RESULTS / r.get("file", f"edge_budget_{n}x{r['rate']}.buffy")).read_text()
     for old, new in ARRIVALS:
         if s.count(old) != 1:
             raise ValueError(f"expected one {old}")
@@ -116,6 +116,25 @@ def loads(jobs: int):
     (RESULTS / "budget.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def margin(a, f: float = 1.05, room: int = 14):
+    """Check the program for eight switches that is written for 5% more traffic, at every load.
+
+    Its condition also reads the queue of flow 1. A random local search of 15 minutes over the six
+    numbers of the condition found it, starting from the program for the modelled traffic."""
+    code = f"( {steps((1, 17, 32, 34))} ) && ( q1 < 34 || q0 >= 36 )"
+    body = text(code, "sends in a row", 3)
+    file = "edge_budget_8x5_margin.buffy"
+    (RESULTS / file).write_text(
+        f"// Written by certsyn from {MODEL.name} for 8 switches that share a link of 5 packets per "
+        f"step, for up to {f} times the traffic.\n\n" + body[body.index("const B"):])
+    r = {"file": file, "code": code, "rate": 5, "buffer": room}
+    with ProcessPoolExecutor(a.jobs) as pool:
+        r["loads"] = list(pool.map(under_load, [(8, r, x) for x in LOADS]))
+    for x, zero, one in r["loads"]:
+        say(f"  with a margin, {x} times the traffic: flow 0 at most {zero:.2e}, flow 1 {one:.2e}")
+    (RESULTS / "budget_margin.json").write_text(json.dumps(r, indent=1) + "\n")
+
+
 def needed(n: int, rate: int) -> tuple[int, float]:
     """The smallest link buffer for which any independent programs without a period could keep the
     limit, and the least share of packets that they lose with it. Each switch may lose up to n times
@@ -137,7 +156,7 @@ def main():
     ap.add_argument("--load", action="store_true", help="only less and more traffic")
     a = ap.parse_args()
     if a.load:
-        return loads(a.jobs)
+        return loads(a.jobs), margin(a)
     out, start = {}, tuple(json.loads(OUT.read_text())["steps"]["thresholds"])
     with ProcessPoolExecutor(a.jobs) as pool:
         for n, rate in ((8, 5), (16, 10), (32, 20)):
@@ -166,6 +185,7 @@ def main():
                 f"{rate} packets per step.\n\n" + body[body.index("const B"):])
     (RESULTS / "budget.json").write_text(json.dumps(out, indent=1) + "\n")
     loads(a.jobs)
+    margin(a)
 
 
 if __name__ == "__main__":

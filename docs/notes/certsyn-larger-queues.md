@@ -18,7 +18,7 @@ a checker for the certificates that is itself verified in Lean.
 | traffic that changes | `range_study.py` | `ranges.json` |
 | many equal ports | `ports_study.py` | `ports.json` |
 | two classes of ports | `classes_study.py` | `classes.json` |
-| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json` |
+| switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json`, `budget_margin.json` |
 | template proofs on large queues | `large_queues.py` | `large_queues.json` |
 | proofs checked by a verified checker | `exact_study.py` | `exact.json` |
 | the search without its scores | `ablation.py` | `ablation.json` |
@@ -602,8 +602,16 @@ Both limits hold with 5% and 10% less traffic. With 2% more, both are proved onl
 with 5% more, flow 1 is above its limit in all three. A value iteration over one switch shows what is
 possible at all: with 5% more traffic, some scheduler keeps the two losses at the switch below 10⁻⁵,
 and with 10% more, every scheduler loses at least 4.7 × 10⁻⁵ of one flow, because the queues of the
-switch are too short. A program for a range of traffic, as in section 8, would have to be searched for
-at its upper end.
+switch are too short.
+
+For eight switches, a short random search at 5% more traffic also let the condition read flow 1's
+queue. It found this program, for which both limits are proved at all loads of the table up to 1.05x,
+with K = 14:
+
+```c
+(( reg == 0 && q0 >= 1 ) || ( reg == 1 && q0 >= 17 ) || ( reg == 2 && q0 >= 32 )
+   || ( reg == 3 && q0 >= 34 )) && ( q1 < 34 || q0 >= 36 )
+```
 
 **Related work.** Bounds that treat each source separately and multiply exponential moments are the
 subject of stochastic network calculus. The last column of the first table is a bound of this kind,
