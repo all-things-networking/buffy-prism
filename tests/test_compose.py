@@ -102,6 +102,26 @@ def test_whole_network_in_buffy():
         assert abs(net - exact[b]) < 1e-9 and link.low[b] < net < link.high[b] < 1.6 * net
 
 
+def test_program_with_a_register():
+    """A scheduler that counts its sends in a row, in small, against the exact product chain."""
+    text = (MODEL.parent / "edge_pace.buffy").read_text().replace("const B = 40;", "const B = 6;")
+    text = text.replace("const R = 1;", "const R = 2;").replace(
+        "(??SEND)", "(backlog-p(ib0) >= 2 * reg + 1)").replace(
+        "??REMEMBER", "reg = sent == 1 ? (reg < R ? reg + 1 : R) : 0;")
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "pace.buffy"
+        path.write_text(text)
+        k = build(path)
+    m = Module(k.P, k.var("edge_sent"))
+    exact, link = tails([m, m], 1, 60), Link([(m, 2)], 1, most=20)
+    print(f"  {k.n} states, {m.n} after merging, " + ", ".join(
+        f"b {b}: {link.low[b] / exact[b]:.2f} to {link.high[b] / exact[b]:.2f}" for b in (1, 4, 12))
+        + " times the exact chance")
+    assert m.n < k.n / 2
+    assert (link.low[1:15] <= exact[1:15]).all() and (link.high[1:15] >= exact[1:15]).all()
+    assert (link.high[1:15] < 2 * exact[1:15]).all()
+
+
 def test_queue_recursion_by_simulation():
     """Three copies of the program and the link, by hand, against the bound."""
     rng, runs, steps = np.random.default_rng(0), 4000, 3000

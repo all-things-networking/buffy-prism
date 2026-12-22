@@ -146,10 +146,15 @@ def main():
                 break
         rows = {"switches": a.switches, "rate": a.rate, "seconds": time.time() - began,
                 "tried": len(seen), "programs": {}, "all": list(seen.values())}
+        paced = RESULTS / "edge_pace.buffy"        # from pacing_study.py
         for name, code in (("synthesised", best[0]["code"]), ("flow 0 first", "q1 >= 0"),
-                           ("flow 1 first", "q1 < 1")):
-            k = compiled(code)
+                           ("flow 1 first", "q1 < 1"), *[("with a register", "")] * paced.exists()):
+            k = compiled(code) if code else build(paced)
             m, sizes = Module(k.P, k.var("edge_sent")), {}
+            waits = [average(k.P, k.var(q).astype(float)) / a for q, a in
+                     (("edge_ib0", RATES["drops0"]), ("edge_ib1", RATES["drops1"]))]
+            say(f"  {name}: a packet waits {waits[0]:.1f} steps on average (flow 0), "
+                f"{waits[1]:.1f} (flow 1)")
             for n in sorted({a.switches, *a.more}):
                 rate = a.rate * n / a.switches
                 if rate != int(rate):
@@ -164,11 +169,16 @@ def main():
                 say(f"  {name}, {n} switches: buffer {sizes[n]['buffer']} proved, at least "
                     f"{sizes[n]['needed']}, standard bound {sizes[n]['standard']}  "
                     f"[{sizes[n]['seconds']:.0f} s]")
+            if not code:
+                rows["programs"][name] = {"states": k.n, "merged": m.n, "sizes": sizes,
+                                          "waits": waits}
+                continue
             h = sum(pool.map(simulate, [(code, a.switches, a.rate, s, a.simulate)
                                         for s in range(a.jobs)]))
             tail = h[::-1].cumsum()[::-1] / h.sum()
             rows["programs"][name] = seen[code] | {
-                "sizes": sizes, "simulated": tail[:101].tolist(), "samples": int(h.sum())}
+                "sizes": sizes, "simulated": tail[:101].tolist(), "samples": int(h.sum()),
+                "waits": waits}
             say("  simulated: " + ", ".join(
                 f"b {b}: {tail[b]:.1e} (proved {sizes[a.switches]['low'][b]:.1e} to "
                 f"{sizes[a.switches]['high'][b]:.1e})" for b in (10, 20, 30, 40)))

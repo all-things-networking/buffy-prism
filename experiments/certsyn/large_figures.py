@@ -61,6 +61,34 @@ def admission():
     save(fig, "large_admission.png")
 
 
+def link():
+    """How much the shared link holds, for three schedulers of the switches: proved and simulated."""
+    plain = json.loads((RESULTS / "network.json").read_text())
+    paced = json.loads((RESULTS / "pacing.json").read_text())
+    first = plain["programs"]["flow 0 first"]
+    first = first | {"high": first["sizes"][str(plain["switches"])]["high"]}
+    best = min((r for m, r in paced["best"].items() if m != "nothing"),
+               key=lambda r: (r["buffer"], r["chance"]))
+    fig, ax = plt.subplots(figsize=(6.4, 3.8))
+    for r, color, name in ((first, ORANGE, "flow 0 first"),
+                           (paced["best"]["nothing"], AQUA, "synthesised, no register"),
+                           (best, BLUE, "synthesised, with a register")):
+        b = [i for i in range(1, 61) if r["high"][i] > 3e-9]
+        ax.plot(b, [r["high"][i] for i in b], color=color, label=name)
+        some = [i for i in b[::3] if r["simulated"][i] > 2e-8]
+        ax.plot(some, [r["simulated"][i] for i in some], color=color, marker="o", ls="", ms=5)
+    ax.axhline(1e-6, color=INK2, lw=0.8)
+    ax.text(60, 1.25e-6, "one in a million", color=INK2, ha="right", fontsize=8.5)
+    ax.plot([], [], color=INK2, label="proved bound")
+    ax.plot([], [], color=INK2, marker="o", ls="", ms=5, label="simulated")
+    ax.set(xlabel="Packets waiting for the link (b)", ylabel="Chance of at least b packets",
+           yscale="log", xlim=(0, 60), ylim=(3e-9, 1))
+    ax.legend(loc="upper right")
+    fig.tight_layout()
+    save(fig, "shared_link.png")
+
+
 if __name__ == "__main__":
     crossbar()
     admission()
+    link()

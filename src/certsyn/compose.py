@@ -154,16 +154,17 @@ class Link:
     """A link that sends `rate` packets per step, fed by `modules`, a list of (module, count).
 
     `high[b]` and `low[b]` are proved bounds on P(q >= b) for b up to `most`. Without a given
-    horizon, it is long enough for the windows beyond it to add at most 1e-8."""
+    horizon, it is long enough for the windows beyond it to add at most `longer`."""
 
-    def __init__(self, modules, rate: int, most: int = 200, horizon: int | None = None):
+    def __init__(self, modules, rate: int, most: int = 200, horizon: int | None = None,
+                 longer: float = 1e-8):
         self.modules, self.rate, self.horizon = modules, rate, horizon or 125
         self.mean = sum(n * float(a.pi @ a.sent) for a, n in modules)
         if self.mean >= rate:
             raise ValueError("the link is overloaded")
         b = np.arange(most + 1)
         while horizon is None and self.horizon < 4000 and \
-                self._beyond(b[:1], self.horizon)[0] > 1e-8:
+                self._beyond(b[:1], self.horizon)[0] > longer:
             self.horizon *= 2
         horizon, theta = self.horizon, self._theta()
         self.high, self.low = np.zeros(most + 1), np.zeros(most + 1)

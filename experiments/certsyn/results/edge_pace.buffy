@@ -1,0 +1,28 @@
+// Written by certsyn from edge_pace.buffy for 8 switches that share a link of 5 packets per step.
+
+const B = 40;
+const R = 3;          // largest value of the register
+
+edge(buffer ib0, buffer ib1, buffer up, buffer local1) {
+    global int<0..1> sent = 0;
+    global int<0..R> reg = 0;
+    if (backlog-p(ib0) > 0 && (backlog-p(ib0) >= 13 * reg + 4)) {
+        move-p(ib0, up, 1);
+        sent = 1;
+    } else {
+        move-p(ib1, local1, 1);
+        sent = 0;
+    }
+    reg = sent == 1 ? (reg < R ? reg + 1 : R) : 0;
+}
+
+network {
+    capacity edge.ib0 = B;
+    capacity edge.ib1 = B;
+    phase on = 0 ~ on == 1 ? bernoulli(0.8) : bernoulli(0.2);
+    traffic edge.ib0 ~ on == 1 ? {0: 0.4, 1: 0.3, 2: 0.3} : bernoulli(0.1);
+    traffic edge.ib1 ~ bernoulli(0.35);
+}
+
+reward drops0: drops-p(edge.ib0);
+reward drops1: drops-p(edge.ib1);

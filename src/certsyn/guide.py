@@ -20,6 +20,10 @@ same way.
 On a pipeline whose decisions come `late` steps after it saw the queues, the open choice is made
 in the program with that delay, and only programs with exactly that delay are taken.
 
+A last step looks around the best programs. It scores every program that differs in one comparison
+with the program's own frequencies and values, evaluates the best of them, and moves on as long
+as one is better.
+
 The scores only choose what to evaluate. Each program that is evaluated gets proved bounds from
 `Grid.solve`, and the solution with the condition left open is a lower bound for all of them.
 """
@@ -165,6 +169,37 @@ def polish(t, w: np.ndarray, F: np.ndarray, ones: np.ndarray, sweeps: int = 6):
     return score, t
 
 
+def _nodes(t, path=()):
+    return [path] + (_nodes(t[1], (*path, 1)) + _nodes(t[2], (*path, 2))
+                     if isinstance(t, tuple) else [])
+
+
+def around(t, w: np.ndarray, F: np.ndarray, depth: int, many: int) -> list:
+    """The best `many` trees that replace, add or remove one comparison of t, by the sum of w."""
+    ones, out = np.ones(F.shape[1], dtype=F.dtype), []
+
+    def take(scores, make):
+        for k in np.argsort(scores, kind="stable")[:many].tolist():
+            out.append((float(scores[k]), make(k)))
+    room = len(_leaves(t)) < depth
+    for path in _nodes(t):
+        part = t
+        for i in path:
+            part = part[i]
+        lo, hi = _truth(_swap(t, path, 0 * ones), F), _truth(_swap(t, path, ones), F)
+        base, v, y = float(lo @ w), w * (hi - lo), _truth(part, F)
+        if not isinstance(part, tuple):
+            take(base + F @ v, lambda k, p=path: _swap(t, p, k))
+        else:
+            for child in part[1:]:
+                out.append((base + float(v @ _truth(child, F)), _swap(t, path, child)))
+        if room:
+            take(base + F @ (v * y), lambda k, p=path, a=part: _swap(t, p, ("&&", a, k)))
+            take(base + float(v @ y) + F @ (v * (1 - y)),
+                 lambda k, p=path, a=part: _swap(t, p, ("||", a, k)))
+    return [z for _, z in sorted(out, key=lambda z: z[0])[:many]]
+
+
 def propose(w: np.ndarray, F: np.ndarray, depth: int, keep: int, many: int):
     """Good trees of each size up to `depth`, by the sum of w over the classes where they hold:
     ({size: [(score, tree)]}, how many were scored). `F` holds each comparison's truth value in
@@ -219,7 +254,7 @@ def propose(w: np.ndarray, F: np.ndarray, depth: int, keep: int, many: int):
 def search(spec, hardware: str | None = None, constants: dict | None = None, rounds: int = 12,
            each: int = 6, keep: int = 400, tol: float = 1e-4, seconds: float = 600.0,
            patience: int = 2, depth: int | None = None, threads: int = 3, late: int = 0,
-           log=lambda text: None) -> Result:
+           look: int = 60, log=lambda text: None) -> Result:
     """Find a condition for the sketch with the given constants (such as a queue size), for
     programs whose decisions come `late` steps after they saw the queues. The bound of the
     result is for programs that are at least that late."""
@@ -263,6 +298,35 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
     bound = min(x["sk"].bound for x in work) / per
     rows, seen, scored, trace, stale = [], set(), 0, [], 0
     pool = ThreadPoolExecutor(threads)
+    top = np.inf
+
+    def run(job):
+        """The program's proved cost, its frequencies, and its own regrets."""
+        x, t, c, code = job
+        sk = x["sk"]
+        g, pick = sk.grid, np.zeros(sk.V.size, dtype=bool)
+        pick[sk.free] = _holds(sk, spec, c, x["consts"])[sk.of]
+        moves = g.choose(pick.reshape(sk.V.shape))
+        _, hi, V = g.solve(moves, sk.V, tol=tol, above=3 * top, most=5000)
+        D = A = None
+        if hi <= 3 * top:
+            D = g.frequencies(moves, tol=1e-6, most=5000).ravel()[sk.free]
+            A = (g.after(V, g.to[1]) - g.after(V, g.to[0])).ravel()[sk.free]
+        return {"cond": c, "code": code, "proved": hi / per, "tree": t}, D, A
+
+    def fresh(x, trees, most):
+        """Jobs for the first `most` trees that have not been evaluated and fit the hardware."""
+        out = []
+        for t in trees:
+            t = simplify(t, x["F"])
+            c = _cond(t, x["atoms"])
+            code = {gap: c.code, **x["sk"].code}
+            key = tuple(sorted(code.items()))
+            if key not in seen and len(out) < most:
+                seen.add(key)
+                if not piped or place(spec, code, hardware) == late:
+                    out.append((x, t, c, code))
+        return out
     for r in range(rounds):
         before = {n: z["proved"] for n, z in _by_size(rows).items()}
         for x in work:
@@ -277,30 +341,8 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
                 got, n = propose(np.bincount(sk.of, w, m), x["F"], max(sizes), keep, many)
                 scored += n
                 for size in sizes:
-                    taken = 0
-                    for _, t in got[size]:
-                        c = _cond(simplify(t, x["F"]), x["atoms"])
-                        code = {gap: c.code, **sk.code}
-                        key = tuple(sorted(code.items()))
-                        if key not in seen and taken < max(1, each // depth):
-                            seen.add(key)
-                            if not piped or place(spec, code, hardware) == late:
-                                taken += 1
-                                batch.append((c, code))
+                    batch += fresh(x, [t for _, t in got[size]], max(1, each // depth))
             top = min((z["proved"] for z in rows), default=np.inf) * per
-
-            def run(job):
-                """The program's proved cost, its frequencies, and its own regrets."""
-                c, code = job
-                g, pick = sk.grid, np.zeros(sk.V.size, dtype=bool)
-                pick[sk.free] = _holds(sk, spec, c, x["consts"])[sk.of]
-                moves = g.choose(pick.reshape(sk.V.shape))
-                _, hi, V = g.solve(moves, sk.V, tol=tol, above=3 * top, most=5000)
-                D = A = None
-                if hi <= 3 * top:
-                    D = g.frequencies(moves, tol=1e-6, most=5000).ravel()[sk.free]
-                    A = (g.after(V, g.to[1]) - g.after(V, g.to[0])).ravel()[sk.free]
-                return {"cond": c, "code": code, "proved": hi / per}, D, A
             for row, D, A in pool.map(run, batch):
                 rows.append(row)
                 if D is not None:
@@ -322,5 +364,25 @@ def search(spec, hardware: str | None = None, constants: dict | None = None, rou
         stale = 0 if better else stale + 1
         if stale >= patience or time.time() - began > seconds:
             break
+    starts = [(x, b) for x in work for b in x["best"].values()]
+    for x, b in sorted(starts, key=lambda z: z[1]["proved"])[:2 if look else 0]:
+        m = len(next(iter(x["sk"].table.values())))
+        while time.time() - began < 1.5 * seconds:
+            w = np.bincount(x["sk"].of, b["D"] * b["A"], m).astype(np.float32)
+            near = around(b["tree"], w, x["F"], depth, 4 * look)
+            scored += len(x["F"]) * (2 * len(_nodes(b["tree"])) + len(_leaves(b["tree"])))
+            top = b["proved"] * per
+            done = [(dict(row, D=D, A=A)) for row, D, A in pool.map(run, fresh(x, near, look))]
+            rows += [{k: v for k, v in z.items() if k not in "DA"} for z in done]
+            new = min(done, key=lambda z: z["proved"], default=b)
+            if new["proved"] >= b["proved"]:
+                break
+            b = new
+            trace.append({"round": len(trace) + 1, "evaluated": len(rows), "scored": scored,
+                          "best": min(z["proved"] for z in rows),
+                          "seconds": round(time.time() - began, 1)})
+            log(f"  near it: {len(rows)} evaluated, best {b['proved']:.5g} = "
+                f"{b['proved'] / bound:.3f}x  {b['cond'].code}  [{time.time() - began:.0f} s]")
+    rows.sort(key=lambda z: (z["proved"], z["cond"].size))
     return Result(rows, bound, scored, time.time() - began, trace)
 

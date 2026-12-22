@@ -29,11 +29,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="certsyn-") as tmp:
         tool = checker(Path(tmp))
 
-        def run(group, name, chain, per, upper, note=""):
+        def run(group, name, chain, per, upper, **precision):
             t0 = time.time()
             c = chain()
             t1 = time.time()
-            text, bound = certificate(c, per, upper)
+            text, bound = certificate(c, per, upper, **precision)
             t2 = time.time()
             said = check(tool, text)
             if "REJECTED" in said or str(len(c.rows)) not in said:
@@ -52,8 +52,9 @@ def main():
             run(group, "every program", lambda: every_program(text, spec.bound["hole"]), per, False)
             return per
 
-        def finished(group, name, file, per, reward="all"):
-            run(group, name, lambda: program((RESULTS / file).read_text(), reward), per, True)
+        def finished(group, name, file, per, reward="all", **precision):
+            run(group, name, lambda: program((RESULTS / file).read_text(), reward), per, True,
+                **precision)
 
         group = "4 packets, light"
         per = sketch("xbar_sketch", group, {})
@@ -68,8 +69,10 @@ def main():
                 finished(group, name, f"xbar_large_{size}_{name}.buffy", per)
             for name, file in (("one bit", "code"), ("three bits", "8")):
                 finished(group, name, f"xbar_memory_{size}_{file}.buffy", per)
-        for flow, rate in (("drops0", "0.5"), ("drops1", "0.35")):
-            finished("edge scheduler", flow, "edge_8x5.buffy", Fraction(rate), flow)
+        for group, file in (("edge switch", "edge_8x5.buffy"),
+                            ("edge switch with a register", "edge_pace.buffy")):
+            for flow, rate in (("drops0", "0.5"), ("drops1", "0.35")):
+                finished(group, flow, file, Fraction(rate), flow, bits=56, tol=1e-15)
     (RESULTS / "exact.json").write_text(json.dumps(rows, indent=1) + "\n")
 
 
