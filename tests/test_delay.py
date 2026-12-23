@@ -288,22 +288,30 @@ def late_or_lost(own, count, rate, room, most):
     return bad / came
 
 
-def test_late_or_lost_at_a_link_with_little_space(seed=0, trials=4):
-    """The share of packets that are lost at the link or late, as deadline_study.py proves it."""
-    rng, worst = np.random.default_rng(300 + seed), 1.0
+def test_late_or_lost_at_a_link_with_little_space(seed=0, trials=4, count=2, rate=1):
+    """The share of packets that are lost at the link or late, as deadline_study.py proves it. Returns whether the
+    bound that holds whatever the packet's own scheduler does made a difference."""
+    rng, worst, helped = np.random.default_rng(300 + seed), 1.0, False
     for _ in range(trials):
-        count, room, most = 2, int(rng.integers(1, 5)), 25
-        own = scheduler(rng, rng.uniform(0.2, 0.4), int(rng.integers(2, 5)), 1)
+        room, most = int(rng.integers(1, 5)), 25
+        own = scheduler(rng, rng.uniform(0.2, 0.4), int(rng.integers(2, 5)) if count == 2 else 2, 1)
         m = Module(own[0], own[2])
-        true = late_or_lost(own, count, 1, room, most)
-        link = Link([(m, count)], 1, 60)
-        on = delay.within(delay.links(m, count, [([], 1)], most, 60, given=link), room, 1)
+        true = late_or_lost(own, count, rate, room, most)
+        link, here = Link([(m, count)], rate, 60), delay.switch(*own, most)
+        on = delay.within(delay.links(m, count, [([], rate)], most, 60, given=link), room, rate)
         for newest in (0, 2):
-            high = link.lost(room, newest) / (count * m.mean) * (1 + 1e-6) + delay.total(delay.switch(*own, most), on)
+            high = link.lost(room, newest) / (count * m.mean) * (1 + 1e-6) + delay.total(here, on)
             seen = true > 1e-10
             assert (high[seen] >= true[seen] * (1 - 1e-7)).all(), (room, newest, high[seen] / true[seen])
         worst = max(worst, max(high[w] / true[w] for w in range(most + 1) if true[w] > 1e-6))
+        helped |= bool((delay.total(here, on) < 0.999 * delay.total(here, (on[0], np.ones(most + 1))))[seen].any())
     print(f"  largest ratio to the exact share, down to 1e-6: {worst:.2f}")
+    return helped
+
+
+def test_late_or_lost_with_three_switches(seed=0):
+    """The link has space for a scheduler that sends all the time, so the bound for that case is not 1."""
+    assert test_late_or_lost_at_a_link_with_little_space(seed, 3, count=3, rate=2)
 
 
 def test_more_packets_in_a_step_than_the_queue_holds():

@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import scipy.sparse as sp
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "experiments" / "certsyn")]
@@ -62,9 +63,42 @@ def test_the_least_deadline():
     for w in (3, 8, 12):
         low, high = any_scheduler(1.0, 1.0, tol=1e-11, behind=w + 1)
         assert low <= (wait[w] + lost) * (1 + 1e-6) and high >= wait[w] * (1 - 1e-6), w
-    w, weight, value = study.least()
-    assert value > study.LOSS and any_scheduler(1.0, weight, behind=w + 1)[0] > study.LOSS
-    print(f"  no scheduler can keep a deadline of {w} steps")
+    for in_order, text in ((True, "that sends each flow in order and drops nothing by choice"), (False, "of any kind")):
+        w, weight, value = study.least(in_order)
+        assert value > study.LOSS
+        print(f"  no scheduler {text} can keep a deadline of {w} steps")
+
+
+def test_dropping_by_choice_helps():
+    """A scheduler that drops the packets of flow 0 that come too late anyway keeps a deadline that is
+    impossible in order, and stays above the limit for all schedulers. The chain is written here."""
+    w, places = 12, 13
+    law0, law1 = ({0: .9, 1: .1}, {0: .4, 1: .3, 2: .3}), {0: .65, 1: .35}
+    index, todo, edges, lost = {(0, 0, 0, 0): 0}, [(0, 0, 0, 0)], [], []
+    while todo:
+        x = todo.pop()
+        for on in (0, 1):
+            for a, p in law0[on].items():
+                for b, q in law1.items():
+                    q0, q1, r = min(x[1] + a, places), min(x[2] + b, study.SIZE), p * q * (.8 if on == x[0] else .2)
+                    first = int(q0 > 0 and (q1 < study.SIZE or q0 >= 8))
+                    y = on, q0 - first, q1 - (1 - first) * (q1 > 0), first
+                    if y not in index:
+                        index[y] = len(index)
+                        todo.append(y)
+                    edges.append((index[x], index[y], r))
+                    lost.append((index[x], r * (x[1] + a - q0), r * (x[2] + b - q1)))
+    i, j, v = zip(*edges)
+    P, states = sp.csr_matrix((v, (i, j)), shape=(len(index),) * 2), np.array(list(index))
+    x = np.full(len(index), 1 / len(index))
+    for _ in range(5000):
+        x = P.T @ x
+    lost0, lost1 = (sum(x[k[0]] * k[c] for k in lost) / mean for c, mean in ((1, 0.5), (2, 0.35)))
+    bad = lost0 + (1 - lost0) * delay.switch(P, states[:, 1], states[:, 3], w)[0][w]
+    assert max(bad, lost1) < study.LOSS and study.least(True)[0] >= w
+    for weight in (.5, .8, .95, 1.0):
+        assert any_scheduler(1.0, weight, tol=1e-10, places=w + 1)[0] <= weight * bad + (1 - weight) * lost1 + 1e-12
+    print(f"  {bad:.2e} of flow 0 lost or later than {w} steps, {lost1:.2e} of flow 1 lost")
 
 
 def test_programs_that_run_in_a_cycle_are_skipped():

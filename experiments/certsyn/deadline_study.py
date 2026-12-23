@@ -42,6 +42,7 @@ OUT = RESULTS / "deadline.json"
 ROOMS = (3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50)
 WRITTEN = (3, 6, 12, 20)                               # rooms whose programs also go to results/ as Buffy files
 MOST, SWITCHES, RATE = 100, 8, 5
+RUNS = 4                                              # simulations of a program
 # A program: (thresholds, next state after a send, next state after any other step, g, h). Flow 0 goes in state s
 # if it has at least thresholds[s] packets, unless flow 1 has g or more and flow 0 fewer than h.
 
@@ -148,7 +149,8 @@ def deadlines(P, queue, sent, lost0: float, best: dict, quick: bool) -> dict:
         if not quick or LOSS < lost < 10 * LOSS:                   # the sharper bound takes longer
             lost = lost0 + link.lost(r, 1 if quick else 2) / offered
         out["lost"][r] = lost
-        if lost <= LOSS and (crossing(lost + here[0], LOSS) or MOST) < best.get(r, MOST):
+        least_at = crossing(lost + here[0], LOSS)                  # if no packet waits at the link
+        if least_at is not None and least_at < best.get(r, MOST):
             if on is None and quick:
                 free = Rough([(m, SWITCHES - 1), (delay.always(1), 1)], RATE, held, 250)
                 on = delay._over(link, MOST, SWITCHES, offered), delay._over(free, MOST)
@@ -350,7 +352,8 @@ def simulate(job) -> dict:
 
 def finish(a, rows: dict):
     """The full proof for the best candidates of the search, and simulations of the winners."""
-    front, jobs, out = {r: [] for r in ROOMS}, [], {"limit": LOSS, "switches": SWITCHES, "rate": RATE, "rooms": {}}
+    front, jobs, out = {r: [] for r in ROOMS}, [], {"limit": LOSS, "switches": SWITCHES, "rate": RATE,
+                                                "tried": len({plain(r["program"]) for r in rows}), "rooms": {}}
     for r in rows:
         for room, at in r["at"].items():
             if at is not None:
@@ -378,16 +381,17 @@ def finish(a, rows: dict):
         exe = f"{d}/deadline_sim"
         subprocess.run(["cc", "-O3", "-o", exe, str(Path(__file__).with_name("deadline_sim.c"))], check=True)
         todo = [r for r in [*out["rooms"].values(), *out["known"]] if r["at"] is not None]
-        runs = [(exe, r["program"], r["room"], a.simulate, seed) for r in todo for seed in (1, 2)]
+        # Every run has its own seed, so that the errors of the programs are independent.
+        runs = [(exe, r["program"], r["room"], a.simulate, 1 + RUNS * i + j) for i, r in enumerate(todo) for j in range(RUNS)]
         found = list(pool.map(simulate, runs))
         for i, r in enumerate(todo):
-            c, took, waited = (x + y for x, y in zip(*found[2 * i:2 * i + 2]))
+            c, took, waited = (sum(x) for x in zip(*found[RUNS * i:RUNS * (i + 1)]))
             bad = (c[1] + c[2] + took.sum() - took.cumsum()) / c[0]
             r["simulated"] = {"packets": c[0], "bad": bad[:MOST + 1].tolist(), "deadline": int((bad <= LOSS).argmax()),
                               "wait": float(took @ np.arange(len(took)) / took.sum()),
                               "at the switch": float(waited @ np.arange(len(waited)) / waited.sum()),
                               "lost at the link": c[2] / c[0], "loss": [c[1] / c[0], c[4] / c[3]]}
-    out["impossible"] = least()
+    out["impossible"] = {"in order": least(True), "any order": least(False)}
     for r in todo:
         s = r["simulated"]
         say(f"  room for {r['room']}: deadline {r['deadline']} ({r['at']:.2f}), simulated {s['deadline']}, average "
@@ -401,12 +405,18 @@ def finish(a, rows: dict):
     OUT.write_text(json.dumps(out, separators=(",", ":")) + "\n")
 
 
-def least() -> list:
-    """The longest deadline that no scheduler can meet, whatever the link is like, and the proof: a weight
-    for which the weighted sum of both shares is above the limit."""
+def least(in_order: bool) -> list:
+    """The longest deadline w that no scheduler can meet, whatever the link is like, and the proof: a weight for
+    which the weighted sum of both shares is above the limit.
+
+    With `in_order`, this is about the schedulers that send each flow in the order in which it came and drop
+    a packet only if its queue is full. Then a packet with w + 1 others before it is late. Without, it is about
+    all schedulers. After the arrivals of a step, at most w + 1 waiting packets can still be in time, since one
+    leaves per step. These are the packets of a queue with w + 1 places that loses all others."""
     out = None
     for w in range(40):
-        value, weight = max((any_scheduler(1.0, x, tol=1e-10, behind=w + 1)[0], x) for x in (.5, .8, .95, 1.0))
+        kind = {"behind": w + 1} if in_order else {"places": w + 1}
+        value, weight = max((any_scheduler(1.0, x, tol=1e-10, **kind)[0], x) for x in (.5, .8, .95, 1.0))
         if value <= LOSS * (1 + 1e-6):
             return out
         out = [w, weight, value]

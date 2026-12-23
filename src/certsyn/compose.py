@@ -188,14 +188,15 @@ class Module:
             out = np.zeros((horizon, J, horizon * self.most + 1))
             # V[state, j, k] after n + 1 steps. Its width grows in blocks, so that the arrays have few sizes and
             # their memory is used again.
-            V = np.zeros((self.n, J, 64 * (J // 64 + 1)))
+            block, widest = 64 * (J // 64 + 1), out.shape[2]
+            V = np.zeros((self.n, J, min(block, widest)))
             for j, r in enumerate(rows):
                 V[r, j, j] = pi[r]
             for n in range(horizon):
                 top = (n + 1) * self.most + 1                       # no more packets than this so far
                 if n:
                     if top > V.shape[2]:
-                        V = np.concatenate([V, np.zeros((self.n, J, 64 * (J // 64 + 1)))], axis=2)
+                        V = np.concatenate([V, np.zeros((self.n, J, min(block, widest - V.shape[2])))], axis=2)
                     U = (into @ V.reshape(self.n, -1)).reshape(V.shape)
                     for j, r in enumerate(rows):
                         V[r, :, :j] = 0.0

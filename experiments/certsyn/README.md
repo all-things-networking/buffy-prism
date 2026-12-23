@@ -180,7 +180,7 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 | loss of the whole network, 8 switches | flow 0 loses at most 1 packet in 100,000 at the switches and the link together, with room for 3 packets at the link after it has sent. This is the least possible for independent programs whose chains have no period. With a common clock, 1 is proved to be enough |
 | two links in a row, 16 switches | the second link needs a buffer of 4 packets with the scheduler that paces its packets, and 19 with the one without a register. Simulations need 4 and 17 |
 | waiting times on that path | all but one packet in a million wait at most 60 steps at the switch and the links together with pacing, and 84 without the register. Simulations give 60 and 83. On average, packets wait 19 and 6 steps |
-| a scheduler written for a deadline, 8 switches | at most 1 packet of flow 0 in 100,000 is lost, or leaves the shared link more than 38 steps after it came, if the link keeps 6 packets. With room for 25 packets it is 21 steps. The earlier programs need 59 or more with room for 6, and no scheduler can keep a deadline below 13 steps |
+| a scheduler written for a deadline, 8 switches | at most 1 packet of flow 0 in 100,000 is lost, or leaves the shared link more than 38 steps after it came, if the link keeps 6 packets. With room for 25 packets it is 21 steps. The earlier programs need 59 or more with room for 6. No scheduler that sends each flow in order and drops nothing by choice can keep a deadline below 13 steps, and no scheduler of any kind one below 11 |
 | certificates checked by a program that Lean has verified | 22 proofs, for chains of up to 416,185 states |
 
 ## How it works

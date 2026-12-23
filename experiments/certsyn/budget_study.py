@@ -79,30 +79,32 @@ def under_load(job) -> list:
 
 
 def any_scheduler(f: float, weight: float, serve0=None, tol: float = 2e-9,
-                  behind: int = SIZE) -> tuple[float, float]:
+                  behind: int = SIZE, places: int = SIZE) -> tuple[float, float]:
     """Bounds on the least long-run weight * (loss of flow 0) + (1 - weight) * (loss of flow 1) at
     one switch with f times the traffic, over all schedulers that serve at most one packet per step.
 
     This value iteration is written by hand and does not use the Buffy file. `serve0` fixes the
     scheduler instead, by a table over the two queue lengths. The packets of flow 0 that find `behind` or more
     packets before them count as lost. The p-th packet of a queue waits at least p - 1 steps, so with
-    `behind` = W + 1 these are all lost or wait more than W steps at the switch."""
-    i, one = np.arange(SIZE + 1), np.maximum(np.arange(SIZE + 1) - 1, 0)
+    `behind` = W + 1 these are all lost or wait more than W steps at the switch, if the queue is first in, first
+    out and the scheduler drops nothing. `places` is the size of the queue of flow 0."""
+    one, one1 = (np.maximum(np.arange(n + 1) - 1, 0) for n in (places, SIZE))
 
-    def arrive(law, room=SIZE):
+    def arrive(law, size, room):
         """What a queue holds after the arrivals, and the packets it is expected to lose."""
-        M, lost = np.zeros((SIZE + 1, SIZE + 1)), np.zeros(SIZE + 1)
+        i = np.arange(size + 1)
+        M, lost = np.zeros((size + 1, size + 1)), np.zeros(size + 1)
         for k, p in law.items():
-            np.add.at(M, (i, np.minimum(i + k, SIZE)), p)
+            np.add.at(M, (i, np.minimum(i + k, size)), p)
             lost += p * np.minimum(k, np.maximum(i + k - room, 0))
         return M, lost
-    calm, burst = (arrive(law, behind) for law in ({0: 1 - .1 * f, 1: .1 * f}, {0: 1 - .6 * f, 1: .3 * f, 2: .3 * f}))
-    M1, lost1 = arrive({0: 1 - .35 * f, 1: .35 * f})
+    calm, burst = (arrive(law, places, min(behind, places)) for law in ({0: 1 - .1 * f, 1: .1 * f}, {0: 1 - .6 * f, 1: .3 * f, 2: .3 * f}))
+    M1, lost1 = arrive({0: 1 - .35 * f, 1: .35 * f}, SIZE, SIZE)
     cost = [weight * lost[:, None] / (RATES["drops0"] * f)
             + (1 - weight) * lost1[None, :] / (RATES["drops1"] * f) for _, lost in (calm, burst)]
-    V = np.zeros((2, SIZE + 1, SIZE + 1))
+    V = np.zeros((2, places + 1, SIZE + 1))
     for _ in range(20000):
-        zero, first = V[:, one, :], V[:, :, one]
+        zero, first = V[:, one, :], V[:, :, one1]
         W = np.minimum(np.minimum(zero, first), V) if serve0 is None else np.where(serve0, zero, first)
         E = [cost[on] + M @ W[on] @ M1.T for on, (M, _) in enumerate((calm, burst))]
         T = np.stack([.8 * E[0] + .2 * E[1], .2 * E[0] + .8 * E[1]])      # the phase moves first
