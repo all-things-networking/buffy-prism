@@ -78,22 +78,25 @@ def under_load(job) -> list:
     return [f, first[0] + link.lost(r["buffer"], 2) / sent, first[1]]
 
 
-def any_scheduler(f: float, weight: float, serve0=None, tol: float = 2e-9) -> tuple[float, float]:
+def any_scheduler(f: float, weight: float, serve0=None, tol: float = 2e-9,
+                  behind: int = SIZE) -> tuple[float, float]:
     """Bounds on the least long-run weight * (loss of flow 0) + (1 - weight) * (loss of flow 1) at
     one switch with f times the traffic, over all schedulers that serve at most one packet per step.
 
     This value iteration is written by hand and does not use the Buffy file. `serve0` fixes the
-    scheduler instead, by a table over the two queue lengths."""
+    scheduler instead, by a table over the two queue lengths. The packets of flow 0 that find `behind` or more
+    packets before them count as lost. The p-th packet of a queue waits at least p - 1 steps, so with
+    `behind` = W + 1 these are all lost or wait more than W steps at the switch."""
     i, one = np.arange(SIZE + 1), np.maximum(np.arange(SIZE + 1) - 1, 0)
 
-    def arrive(law):
+    def arrive(law, room=SIZE):
         """What a queue holds after the arrivals, and the packets it is expected to lose."""
         M, lost = np.zeros((SIZE + 1, SIZE + 1)), np.zeros(SIZE + 1)
         for k, p in law.items():
             np.add.at(M, (i, np.minimum(i + k, SIZE)), p)
-            lost += p * np.maximum(i + k - SIZE, 0)
+            lost += p * np.minimum(k, np.maximum(i + k - room, 0))
         return M, lost
-    calm, burst = arrive({0: 1 - .1 * f, 1: .1 * f}), arrive({0: 1 - .6 * f, 1: .3 * f, 2: .3 * f})
+    calm, burst = (arrive(law, behind) for law in ({0: 1 - .1 * f, 1: .1 * f}, {0: 1 - .6 * f, 1: .3 * f, 2: .3 * f}))
     M1, lost1 = arrive({0: 1 - .35 * f, 1: .35 * f})
     cost = [weight * lost[:, None] / (RATES["drops0"] * f)
             + (1 - weight) * lost1[None, :] / (RATES["drops1"] * f) for _, lost in (calm, burst)]

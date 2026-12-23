@@ -22,6 +22,7 @@ verified in Lean.
 | switches that share a link | `network_study.py`, `pacing_study.py`, `clock_study.py`, `network_loss.py`, `budget_study.py`, `loss_check.py` | `network.json`, `pacing.json`, `clock.json`, `network_loss.json`, `budget.json`, `budget_margin.json`, `loss_check.json` |
 | links in a row | `path_study.py` | `paths.json`, `paths_simulated.json` |
 | how long packets wait | `delay_study.py` | `delays.json` |
+| schedulers for a deadline | `deadline_study.py` | `deadline.json` |
 | template proofs on large queues | `large_queues.py` | `large_queues.json` |
 | proofs checked by a verified checker | `exact_study.py` | `exact.json` |
 | the search without its scores | `ablation.py` | `ablation.json` |
@@ -791,14 +792,73 @@ place of 6, because the program holds flow 0 back until enough packets are there
 get shorter. The other program lets flow 1 go first while it has two packets or more, until 38 of
 the 40 places for flow 0 are taken.
 
+**A deadline as the goal.** [`deadline_study.py`](../../experiments/certsyn/deadline_study.py) writes
+the scheduler for a deadline. A packet of flow 0 is in time if it leaves the shared link at most W
+steps after it came to its switch. At most 1 in 100,000 packets of flow 0 may be lost, at the switch or
+the link, or late. Flow 1 may lose at most 1 in 100,000 at its switch. For each size of the link's
+buffer, the search looks for the program with the smallest W for which this is proved.
+
+The register becomes the state of a small machine with up to eight states. The search writes three
+things for each state: how many packets flow 0 needs to go, the next state after a send, and the next
+state after any other step. For the larger buffers it can also add a condition on the queue of flow 1.
+
+The proof adds the loss at the switch, the loss at the link from section 10, and the chance of a late
+packet from the bound on the total wait. A link that keeps K packets after it has sent never holds an
+accepted packet for more than K / r steps, rounded up, and the proof uses this limit as well.
+
+The search ranks its candidates by an estimate, because a full proof takes about half a minute.
+The estimate uses a hand-written chain of flow 0 alone and leaves out the windows of more than 250
+steps. The best three programs for every buffer then get the full proof, on the chain that Buffy
+lists. The estimate decides which programs are tried and proves nothing.
+
+The table counts steps. "Room" is the number of packets that the link keeps after it has sent, as in
+section 10. The simulations follow 8 × 10⁸ to 10⁹ packets per program.
+
+| room | deadline, proved (simulated) | average wait, simulated | share of flow 1 lost, proved |
+|---|---|---|---|
+| 3 | 48 (47) | 15.3 | 1.2 × 10⁻⁶ |
+| 4 | 42 (40) | 11.0 | 1.6 × 10⁻⁶ |
+| 5 | 40 (38) | 10.2 | 1.8 × 10⁻⁶ |
+| 6 | 38 (37) | 8.6 | 1.8 × 10⁻⁶ |
+| 8 | 35 (33) | 7.2 | 2.5 × 10⁻⁶ |
+| 10 | 32 (30) | 6.7 | 3.1 × 10⁻⁶ |
+| 12 | 30 (29) | 6.6 | 3.8 × 10⁻⁶ |
+| 16 | 27 (25) | 3.8 | 4.6 × 10⁻⁶ |
+| 20 | 23 (21) | 3.3 | 6.9 × 10⁻⁶ |
+| 25 | 21 (19) | 2.7 | 9.6 × 10⁻⁶ |
+
+With room for 30 to 50 packets, the search found nothing better than 21 steps. The two programs of
+section 10 with a register were written for a small buffer. They keep a deadline of 59 to 63 steps with
+room for 4 or 6 packets, and their average wait is 19 and 21 steps. For chances down to 10⁻⁶, the
+proved share of lost or late packets is up to about 7 times the simulated one for the programs in the table.
+Because this share falls quickly with the deadline, the deadlines differ by one or two steps only.
+
+The search started from 80 programs of three kinds: those that ask for a longer queue after each send in
+a row, those that send in a fixed rhythm, and those that keep a credit, like a token bucket. It tried
+about 1,600 in all. For rooms of 16 and more, the best programs keep a credit. In the program for room 20
+([`edge_deadline_20.buffy`](../../experiments/certsyn/results/edge_deadline_20.buffy)), flow 0 may send
+four packets in a row from full credit. The next three sends in a row need 2, 3 and 11 waiting packets.
+A step without a send gives some credit back, and after at most three such steps it is full. For smaller
+rooms, the best programs come from many small changes to the first ones. After a long pause, the first
+packet goes at once. A second one in a row needs between 1 and 14 waiting packets, depending on the room,
+and a third one between 16 and 26.
+
+**What no scheduler can do.** The p-th packet in a queue waits at least p − 1 steps, whatever the
+scheduler does. So a packet that finds W + 1 or more packets of its flow before it is lost or late. The
+value iteration of section 10 bounds how rare such packets can be while flow 1 keeps its own limit. For
+W = 12, every scheduler has more than 1 in 100,000 of them, so no deadline below 13 steps can be kept,
+even with an unlimited link.
+
+The gap between 13 and 21 steps is open. The limit does not see the link, where the packets of eight
+switches meet, and the search can miss better programs.
+
 **Limits.** The wait at the links alone is bounded less well. For the chance to wait more than one
 or two steps there, the bound is up to 10 times the simulated value for two links and 16 switches,
 51 times for three links, and 85 times for two links and 32 switches. The proof does not see that a
 packet rarely waits at both links. The third kind of bound also needs many switches per link. With
 two or three of them, a scheduler that sends all the time fills the link by itself, and the total
-becomes looser. The waits are not a goal of the search yet: certsyn proves them for finished
-programs. A scheduler that sends less than about one packet in 10⁹ steps is refused. Section 15 says
-what an independent review of this argument covered.
+becomes looser. A scheduler that sends less than about one packet in 10⁹ steps is refused. Section 15
+says what an independent review of this argument covered.
 
 ## 13. Templates on large queues
 
@@ -904,6 +964,12 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   without a register, it also computes the wait at the switch from a step written by hand. The
   proved chances are above that by at most 10⁻⁸. The simulations scatter around them, within three
   standard errors.
+- **Deadlines.** [`tests/test_delay.py`](../../tests/test_delay.py) also computes the exact share of lost
+  or late packets for small networks whose link keeps one to four packets. No bound is below it.
+  [`tests/test_deadline.py`](../../tests/test_deadline.py) compares the hand-written chain of the search
+  with the one from Buffy, and Buffy's chain with a hand-written simulator. It also checks the lower limit
+  against the scheduler that always lets flow 0 go first. No independent review has covered the
+  search for a deadline or its lower limit.
 - **Review of sections 11 and 12.** An independent review derived both arguments on paper and went
   through every rounding allowance in the new code. With its own code, and without Buffy, it recomputed
   every proved buffer and wait in the tables, and all agree. It compared the queue bounds with exact

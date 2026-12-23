@@ -10,7 +10,7 @@ import scipy.sparse as sp
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "src"), str(Path(__file__).resolve().parent)]
 
 from certsyn import delay  # noqa: E402
-from certsyn.compose import Module  # noqa: E402
+from certsyn.compose import Link, Module  # noqa: E402
 from test_path import program  # noqa: E402
 
 
@@ -227,6 +227,83 @@ def test_the_scheduler_by_hand(most=100):
           (abs(proved - true).max(), abs(proved / true - 1)[true > 1e-6].max()))
     assert (proved > true * (1 - 1e-9)).all() and (proved < true + 1e-8).all()
     assert (proved < true * (1 + 2e-5))[true > 1e-6].all()
+
+
+def late_or_lost(own, count, rate, room, most):
+    """[w]: the exact share of the packets that the link loses or that leave it more than w steps after they came
+    to their switch. `count` switches `own` feed a link that keeps `room` packets, those of the first switch
+    first. A packet is followed through the chain of the whole network."""
+    P, queue, sent = sp.identity(1, format="csr"), np.zeros((1, 0), int), np.zeros((1, 0), int)
+    for _ in range(count):
+        n = P.shape[0]
+        P = sp.kron(P, own[0], format="csr")
+        queue, sent = (np.concatenate([np.repeat(x, len(y), 0), np.tile(y, n)[:, None]], axis=1)
+                       for x, y in ((queue, own[1]), (sent, own[2])))
+    n, T, E = len(sent), P.T.tocsr(), P.tocoo()
+
+    def link(x):
+        """The link's part of a step: x[state, held] after the switches moved."""
+        out = np.zeros_like(x)
+        for q in range(room + 1):
+            np.add.at(out, (np.arange(n), np.clip(q + sent.sum(1) - rate, 0, room)), x[:, q])
+        return out
+
+    x = np.zeros((n, room + 1))
+    x[:, 0] = 1 / n
+    for _ in range(6000):
+        y = link(T @ x)
+        x, change = y, abs(y - x).sum()
+        if change < 1e-15:
+            break
+    bad, came = np.zeros(most + 1), 0.0
+    for i in range(count):
+        top = int(queue[:, i].max() + sent[:, i].max()) + 1
+        # at[p][state, held]: packets that are the p-th in the queue of switch i, before it sends in this step
+        at = np.zeros((top + 1, n, room + 1))
+        new = queue[E.col, i] + sent[E.col, i] - queue[E.row, i]
+        for p in range(1, top + 1):
+            y = (p > queue[E.row, i]) & (p <= queue[E.row, i] + new)
+            np.add.at(at[p], E.col[y], E.data[y, None] * x[E.row[y]])
+        came += at.sum()
+        before = sent[:, :i].sum(1)
+        for w in range(200):
+            after = np.zeros_like(at)
+            for p in range(1, top + 1):
+                goes = p <= sent[:, i]
+                for q in range(room + 1):
+                    place = q + before + p                          # in the link, before it sends
+                    wait = np.where(place <= rate, 0, -(-(place - rate) // rate)) + w
+                    lost = place > rate + room
+                    for y, v in ((lost, most + 1), (~lost, 0)):
+                        for s in np.flatnonzero(goes & y):
+                            bad[:min(max(wait[s], v), most + 1)] += at[p, s, q]
+                left = np.where(goes[:, None], 0.0, at[p])
+                rest = link(left)
+                for k in np.unique(sent[:, i]):
+                    if p > k:
+                        after[p - k][sent[:, i] == k] += rest[sent[:, i] == k]
+            at = np.stack([T @ y for y in after])
+            if at.sum() < 1e-16 * came:
+                break
+    return bad / came
+
+
+def test_late_or_lost_at_a_link_with_little_space(seed=0, trials=4):
+    """The share of packets that are lost at the link or late, as deadline_study.py proves it."""
+    rng, worst = np.random.default_rng(300 + seed), 1.0
+    for _ in range(trials):
+        count, room, most = 2, int(rng.integers(1, 5)), 25
+        own = scheduler(rng, rng.uniform(0.2, 0.4), int(rng.integers(2, 5)), 1)
+        m = Module(own[0], own[2])
+        true = late_or_lost(own, count, 1, room, most)
+        link = Link([(m, count)], 1, 60)
+        on = delay.within(delay.links(m, count, [([], 1)], most, 60, given=link), room, 1)
+        for newest in (0, 2):
+            high = link.lost(room, newest) / (count * m.mean) * (1 + 1e-6) + delay.total(delay.switch(*own, most), on)
+            seen = true > 1e-10
+            assert (high[seen] >= true[seen] * (1 - 1e-7)).all(), (room, newest, high[seen] / true[seen])
+        worst = max(worst, max(high[w] / true[w] for w in range(most + 1) if true[w] > 1e-6))
+    print(f"  largest ratio to the exact share, down to 1e-6: {worst:.2f}")
 
 
 def test_more_packets_in_a_step_than_the_queue_holds():

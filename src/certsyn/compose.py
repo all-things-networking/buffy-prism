@@ -183,20 +183,25 @@ class Module:
         in the first step, which leaves the clock at `phase`."""
         phase %= self.phases
         if len(self._windows.get(phase, ())) < horizon:
-            J, K = self.most + 1, horizon * self.most + 1
-            into, out = self.P.T.tocsr(), np.zeros((horizon, J, K))
+            J, into, pi = self.most + 1, self.P.T.tocsr(), self._start(phase)
             rows = [np.flatnonzero(self.sent == j) for j in range(J)]
-            V, pi = np.zeros((self.n, J, K)), self._start(phase)
+            out = np.zeros((horizon, J, horizon * self.most + 1))
+            # V[state, j, k] after n + 1 steps. Its width grows in blocks, so that the arrays have few sizes and
+            # their memory is used again.
+            V = np.zeros((self.n, J, 64 * (J // 64 + 1)))
             for j, r in enumerate(rows):
                 V[r, j, j] = pi[r]
             for n in range(horizon):
-                top = (n + 1) * self.most + 1                   # no more packets than this so far
-                out[n, :, :top] = V[:, :, :top].sum(axis=0)
-                if n + 1 < horizon:
-                    U = (into @ V[:, :, :top].reshape(self.n, -1)).reshape(self.n, J, top)
+                top = (n + 1) * self.most + 1                       # no more packets than this so far
+                if n:
+                    if top > V.shape[2]:
+                        V = np.concatenate([V, np.zeros((self.n, J, 64 * (J // 64 + 1)))], axis=2)
+                    U = (into @ V.reshape(self.n, -1)).reshape(V.shape)
                     for j, r in enumerate(rows):
                         V[r, :, :j] = 0.0
-                        V[r, :, j:j + top] = U[r]
+                        V[r, :, j:] = U[r][:, :, :V.shape[2] - j]
+                    del U
+                out[n, :, :top] = V.sum(axis=0)[:, :top]
             self._windows[phase] = out * (1 + 40 * horizon * self.slip)
         return self._windows[phase][:horizon]
 

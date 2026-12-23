@@ -106,12 +106,15 @@ def _over(link: Link, most: int, packets: int = 0, sent: float = 1.0) -> np.ndar
     return np.minimum(each / sent * (1 + 1e-9), 1.0)
 
 
-def links(own: Module, count: int, path: list, most: int, held: int = 100,
-          full: float = 0.97) -> tuple[np.ndarray, np.ndarray]:
+def links(own: Module, count: int, path: list, most: int, held: int = 100, full: float = 0.97,
+          given: Link | None = None, longer: float = 1e-5) -> tuple[np.ndarray, np.ndarray]:
     """Bounds on the wait at the links of a path, over the packets of `count` equal schedulers `own` that
     feed the first link. `path` has a pair for every link: the list of the other (module, count) that feed
     it, and its rate. The second result holds whatever the packet's own scheduler does. It is 1 if some link
-    has a load of more than `full` when that scheduler sends all the time."""
+    has a load of more than `full` when that scheduler sends all the time.
+
+    `given` is the proof for the first link, if there is one already. The second result adds at most `longer`
+    per link for long windows, and is faster to compute if that is larger."""
     result = []
     for free in (False, True):
         feeds = [(own, count)] if not free else [(own, count - 1), (always(own.most), 1)][count == 1:]
@@ -124,14 +127,17 @@ def links(own: Module, count: int, path: list, most: int, held: int = 100,
             if free and sum(n * a.mean for a, n in feeds + others) >= full * rate:
                 total = np.ones(most + 1)
                 break
-            link = Link(feeds + others, rate, held, longer=1e-5 if free else 1e-8)
+            if given is not None and total is None and not free:
+                link = given
+            else:
+                link = Link(feeds + others, rate, held, longer=longer if free else 1e-8)
             here = _over(link, most) if free else _over(link, most, brought, sent)
             if total is None:
                 total = here
             else:
                 apart = np.ones(most + 1)
                 if sum(n * a.mean for a, n in others) + before < full * rate:
-                    apart = _over(Link([(always(before), 1)] + others, rate, held, longer=1e-5), most)
+                    apart = _over(Link([(always(before), 1)] + others, rate, held, longer=longer), most)
                 total = add(np.append(1.0, total[:-1]), total, here, apart)
             # Packets of others can hold up those of the group, so that more of them leave in one step
             # than came in any step.
@@ -139,6 +145,14 @@ def links(own: Module, count: int, path: list, most: int, held: int = 100,
             feeds = [(Upstream(feeds + others, rate), 1)]
         result.append(total)
     return result[0], result[1]
+
+
+def within(along: tuple[np.ndarray, np.ndarray], room: int, rate: int) -> tuple[np.ndarray, np.ndarray]:
+    """The results of `links` for a path of one link that keeps at most `room` packets after it has sent. No
+    packet that it accepts waits longer than room / rate steps, rounded up. The others are lost, and count as
+    packets that do not wait."""
+    can = np.arange(len(along[0])) * rate < room
+    return along[0] * can, along[1] * can
 
 
 def total(at: tuple[np.ndarray, np.ndarray], along: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
