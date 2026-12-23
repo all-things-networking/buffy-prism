@@ -1,21 +1,21 @@
 // Written by certsyn from edge_pace.buffy for 8 switches that share a link of 5 packets per step.
 // If the link keeps 3 packets, at most 1 in 100,000 packets of flow 0 is lost, or leaves the link more
-// than 48 steps after it came.
+// than 46 steps after it came.
 
 const B = 40;
-const R = 5;          // largest value of the register
+const R = 6;          // largest value of the register
 
 edge(buffer ib0, buffer ib1, buffer up, buffer local1) {
     global int<0..1> sent = 0;
     global int<0..R> reg = 0;
-    if (backlog-p(ib0) > 0 && (( ( reg == 0 && backlog-p(ib0) >= 1 ) || ( reg == 1 && backlog-p(ib0) >= 14 ) || ( reg == 2 && backlog-p(ib0) >= 26 ) || ( reg == 3 && backlog-p(ib0) >= 30 ) || ( reg == 4 && backlog-p(ib0) >= 14 ) || ( reg == 5 && backlog-p(ib0) >= 1 ) ))) {
+    if (backlog-p(ib0) > 0 && (( ( reg == 0 && backlog-p(ib0) >= 1 ) || ( reg == 1 && backlog-p(ib0) >= 8 ) || ( reg == 2 && backlog-p(ib0) >= 30 ) || ( reg == 3 && backlog-p(ib0) >= 3 ) || ( reg == 4 && backlog-p(ib0) >= 4 ) || ( reg == 5 && backlog-p(ib0) >= 20 ) || ( reg == 6 && backlog-p(ib0) >= 2 ) ))) {
         move-p(ib0, up, 1);
         sent = 1;
     } else {
         move-p(ib1, local1, 1);
         sent = 0;
     }
-    reg = sent == 1 ? (reg == 0 ? 1 : (reg == 1 ? 2 : (reg == 2 ? 3 : (reg == 3 ? 4 : (reg == 4 ? 2 : 1))))) : (reg == 0 ? 0 : (reg == 1 ? 0 : (reg == 2 ? 0 : (reg == 3 ? 0 : (reg == 4 ? 5 : 0)))));
+    reg = sent == 1 ? (reg == 0 ? 1 : (reg == 1 ? 2 : (reg == 2 ? 3 : (reg == 3 ? 5 : (reg == 4 ? 5 : (reg == 5 ? 6 : 2)))))) : (reg == 0 ? 0 : (reg == 1 ? 0 : (reg == 2 ? 4 : (reg == 3 ? 2 : 0))));
 }
 
 network {

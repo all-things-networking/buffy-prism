@@ -2,10 +2,11 @@
 // certsyn. The program of the switches is a table:
 //
 //   cc -O3 -o deadline_sim deadline_sim.c
-//   ./deadline_sim SWITCHES RATE ROOM SECONDS SEED  G H  STATES  THRESHOLD AFTER_SEND AFTER_ANY_OTHER_STEP ...
+//   ./deadline_sim SWITCHES RATE ROOM SECONDS SEED  G H KEEP  STATES  THRESHOLD AFTER_SEND AFTER_ANY_OTHER_STEP ...
 //
 // In state s, flow 0 goes if it holds at least the s-th threshold, unless flow 1 holds G or more and flow 0 fewer
-// than H. The link sends RATE packets per step, keeps up to ROOM after that, and loses the rest.
+// than H. A packet of flow 0 that finds KEEP others at its switch is dropped (KEEP is at most 40). The link sends
+// RATE packets per step, keeps up to ROOM after that, and loses the rest.
 //
 // Output: packets of flow 0 that came, that the switches lost, and that the link lost; the same two for flow 1
 // (it does not use the link); then how many packets of flow 0 took 0, 1, 2, ... steps until they left the
@@ -29,9 +30,10 @@ static int64_t came[64][64], ring[1024];
 static uint64_t took[BINS], waited[BINS];
 
 int main(int argc, char **argv) {
-    int n = atoi(argv[1]), rate = atoi(argv[2]), room = atoi(argv[3]), g = atoi(argv[6]), h = atoi(argv[7]), m = atoi(argv[8]);
+    int n = atoi(argv[1]), rate = atoi(argv[2]), room = atoi(argv[3]), g = atoi(argv[6]), h = atoi(argv[7]);
+    int keep = atoi(argv[8]), m = atoi(argv[9]);
     int t[16], sent[16], held[16];
-    for (int i = 0; i < m; i++) t[i] = atoi(argv[9 + 3 * i]), sent[i] = atoi(argv[10 + 3 * i]), held[i] = atoi(argv[11 + 3 * i]);
+    for (int i = 0; i < m; i++) t[i] = atoi(argv[10 + 3 * i]), sent[i] = atoi(argv[11 + 3 * i]), held[i] = atoi(argv[12 + 3 * i]);
     double limit = atof(argv[4]);
     uint64_t z = strtoull(argv[5], 0, 10) * 0x9E3779B97F4A7C15ull + 7;
     for (int i = 0; i < 4; i++) {
@@ -50,7 +52,7 @@ int main(int argc, char **argv) {
             int k = on[i] ? (u < P(0.6)) + (u < P(0.3)) : u < P(0.1);
             if (warm) in0 += k;
             for (; k; k--) {
-                if (q0[i] < CAP) came[i][(head[i] + q0[i]++) & 63] = now;
+                if (q0[i] < keep) came[i][(head[i] + q0[i]++) & 63] = now;
                 else if (warm) lost0++;
             }
             if ((uint32_t)y < P(0.35)) {

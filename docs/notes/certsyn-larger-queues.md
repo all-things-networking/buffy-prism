@@ -800,49 +800,69 @@ buffer, the search looks for the program with the smallest W for which this is p
 
 The register becomes the state of a small machine with up to eight states. The search writes three
 things for each state: how many packets flow 0 needs to go, the next state after a send, and the next
-state after any other step. For the larger buffers it can also add a condition on the queue of flow 1.
+state after any other step. It can also add a condition on the queue of flow 1. Flow 0 then waits while
+that queue holds at least g packets and its own fewer than h.
 
 The proof adds the loss at the switch, the loss at the link from section 10, and the chance of a late
 packet from the bound on the total wait. A link that keeps K packets after it has sent never holds an
 accepted packet for more than K / r steps, rounded up, and the proof uses this limit as well.
 
-The search ranks its candidates by an estimate, because a full proof takes 10 to 40 seconds.
-The estimate uses a hand-written chain of flow 0 alone and leaves out the windows of more than 250
-steps. The best three programs for every buffer then get the full proof, on the chain that Buffy
-lists. The estimate decides which programs are tried and proves nothing.
+The search ranks its candidates by an estimate, because a full proof takes 10 to 60 seconds.
+The estimate leaves out the windows of more than 250 steps and uses two chains written by hand. The
+first one has flow 0 alone, as if flow 1 never got in the way, and removes most candidates quickly.
+The second one has both queues. It gives the losses of both flows, and a second estimate for programs
+that read the queue of flow 1. The best programs then get the full proof, on the chain that Buffy lists.
+The estimate decides which programs are tried and proves nothing.
 
 The table counts steps. "Room" is the number of packets that the link keeps after it has sent, as in
-section 10. The simulations follow 1.5 to 2.7 × 10⁹ packets of flow 0 per program. For room 4, the
-simulated share at 40 steps is 9.9 × 10⁻⁶, too close to the limit to tell 40 from 41.
+section 10. The simulations follow 1.9 to 2.4 × 10⁹ packets of flow 0 per program. For rooms 3 and 40,
+the simulated share at 44 and 14 steps is within 3% of the limit, too close to settle the last step.
 
 | room | deadline, proved (simulated) | average wait, simulated | share of flow 1 lost, proved |
 |---|---|---|---|
-| 3 | 48 (47) | 15.3 | 1.2 × 10⁻⁶ |
-| 4 | 42 (40) | 11.0 | 1.6 × 10⁻⁶ |
-| 5 | 40 (38) | 10.2 | 1.8 × 10⁻⁶ |
+| 3 | 46 (44) | 11.8 | 1.1 × 10⁻⁶ |
+| 4 | 41 (40) | 9.6 | 1.4 × 10⁻⁶ |
+| 5 | 39 (38) | 8.6 | 1.6 × 10⁻⁶ |
 | 6 | 38 (37) | 8.6 | 1.8 × 10⁻⁶ |
 | 8 | 35 (33) | 7.2 | 2.5 × 10⁻⁶ |
 | 10 | 32 (30) | 6.7 | 3.1 × 10⁻⁶ |
-| 12 | 30 (29) | 6.6 | 3.8 × 10⁻⁶ |
-| 16 | 27 (25) | 3.8 | 4.6 × 10⁻⁶ |
-| 20 | 23 (21) | 3.3 | 6.9 × 10⁻⁶ |
+| 12 | 30 (29) | 6.7 | 3.7 × 10⁻⁶ |
+| 16 | 26 (24) | 3.6 | 5.2 × 10⁻⁶ |
+| 20 | 23 (21) | 3.3 | 7.0 × 10⁻⁶ |
 | 25 | 21 (19) | 2.7 | 9.6 × 10⁻⁶ |
+| 30 | 19 (17) | 2.4 | 8.6 × 10⁻⁶ |
+| 40 | 17 (15) | 1.2 | 8.8 × 10⁻⁶ |
+| 50 | 17 (14) | 1.2 | 8.8 × 10⁻⁶ |
 
-With room for 30 to 50 packets, the search found nothing better than 21 steps. The two programs of
-section 10 with a register were written for a small buffer. They keep a deadline of 59 to 63 steps with
-room for 4 or 6 packets, and their average wait is 19 and 21 steps. For chances down to 10⁻⁶, the
-proved share of lost or late packets is up to about 7 times the simulated one for the programs in the table.
-Because this share falls quickly with the deadline, the deadlines differ by one or two steps only.
+The two programs of section 10 with a register were written for a small buffer. They keep a deadline of
+59 to 63 steps with room for 4 or 6 packets, and their average wait is 19 and 21 steps. For chances down
+to 10⁻⁶, the proved share of lost or late packets is up to about 7 times the simulated one for the
+programs in the table. Because this share falls quickly with the deadline, the deadlines differ by at
+most three steps.
 
 The search started from 80 programs of three kinds: those that ask for a longer queue after each send in
-a row, those that send in a fixed rhythm, and those that keep a credit, like a token bucket. It tried
-1,594 in all. For rooms of 16 and more, the best programs keep a credit. In the program for room 20
-([`edge_deadline_20.buffy`](../../experiments/certsyn/results/edge_deadline_20.buffy)), flow 0 may send
-four packets in a row from full credit. The next three sends in a row need 2, 3 and 11 waiting packets.
-A step without a send gives some credit back, and after at most three such steps it is full. For smaller
-rooms, the best programs come from many small changes to the first ones. After a long pause, the first
-packet goes at once. A second one in a row needs between 1 and 14 waiting packets, depending on the room,
-and a third one between 16 and 26.
+a row, those that send in a fixed rhythm, and those that keep a credit, like a token bucket. It also
+started from the same programs with a condition on the queue of flow 1. It tried 2,170 in all. The best
+ones differ with the room.
+
+- *Rooms 3 to 12.* After a long pause, the first packet goes at once. A second one in a row needs between
+  1 and 8 waiting packets, depending on the room, and a third one between 16 and 30.
+- *Rooms 16 to 30.* The best programs keep a credit. In the program for room 20
+  ([`edge_deadline_20.buffy`](../../experiments/certsyn/results/edge_deadline_20.buffy)), flow 0 may send
+  six packets in a row from full credit. The next two sends in a row need 3 and 11 waiting packets. After
+  at most three steps without a send, the credit is full again.
+- *Rooms 40 and 50.* The program needs no register
+  ([`edge_deadline_50.buffy`](../../experiments/certsyn/results/edge_deadline_50.buffy)). Flow 0 goes
+  first, unless the queue of flow 1 is full and fewer than 7 packets of flow 0 wait. Without this
+  condition, flow 1 loses more than its limit.
+
+**Dropping by choice.** With `--drops`, the search also tries programs that drop a packet of flow 0 if
+a given number of others wait at its switch. In Buffy, this is a smaller capacity for that queue. The
+search tried 210 of them. They include the best programs without drops at that point, with six limits
+for each. No proved deadline is shorter. The largest gain is a third of a step, for room 20. For rooms of
+8 or less, no such program came among the four best estimates. Packets that wait behind so many others
+are too rare. In the program for rooms 40 and 50, 1.0 × 10⁻⁷ of flow 0 finds 17 others waiting, which is
+a hundredth of what may be lost or late.
 
 **What no scheduler can do.** There are two limits. Both hold for any link, and for schedulers that
 remember, idle, draw random numbers or know the future.
@@ -857,15 +877,16 @@ remember, idle, draw random numbers or know the future.
   W + 1 places that loses what does not fit and always goes first. This queue loses 2.41 × 10⁻⁵ for
   W = 10. For W = 11 it loses 9.7 × 10⁻⁶, which is below 1 in 100,000.
 
-Dropping by choice does help. A scheduler that drops the packets of flow 0 that find 13 others waiting,
-and lets flow 0 go unless the queue of flow 1 is full and fewer than 8 packets of flow 0 wait, keeps a
-deadline of 12 steps at the switch. It has 7.7 × 10⁻⁶ of flow 0 lost or late, and flow 1 loses
-6.9 × 10⁻⁶. The search does not consider such programs.
+At a single switch, dropping by choice does help. One such scheduler drops the packets of flow 0 that
+find 13 others waiting. It lets flow 0 go unless the queue of flow 1 is full and fewer than 8 packets of
+flow 0 wait. It keeps a deadline of 12 steps at the switch. It has 7.7 × 10⁻⁶ of flow 0 lost or late, and
+flow 1 loses 6.9 × 10⁻⁶.
 
-The programs above send in order, so the gap between 13 and 21 steps is open for them. At a single
-switch, 13 steps can be kept: a scheduler that lets flow 0 go if it has 8 packets or the queue of flow
-1 is not full has 6.2 × 10⁻⁶ of flow 0 late, and flow 1 loses 7.1 × 10⁻⁶. A better limit therefore has
-to include the link, where the packets of eight switches meet. The search can also miss better programs.
+The programs in the table send in order and drop nothing by choice, so the gap between 13 and 17 steps
+is open for them. At a single switch, 13 steps can be kept. A scheduler that lets flow 0 go if it has 8
+packets or the queue of flow 1 is not full has 6.2 × 10⁻⁶ of flow 0 late, and flow 1 loses 7.1 × 10⁻⁶. A
+better limit therefore has to include the link, where the packets of eight switches meet. The search can
+also miss better programs.
 
 **Limits.** The wait at the links alone is bounded less well. For the chance to wait more than one
 or two steps there, the bound is up to 10 times the simulated value for two links and 16 switches,
@@ -981,7 +1002,7 @@ losses at the switch. The bound for the shared link is not checked in Lean.
   standard errors.
 - **Deadlines.** [`tests/test_delay.py`](../../tests/test_delay.py) also computes the exact share of lost
   or late packets for small networks whose link keeps one to four packets. No bound is below it.
-  [`tests/test_deadline.py`](../../tests/test_deadline.py) compares the hand-written chain of the search
+  [`tests/test_deadline.py`](../../tests/test_deadline.py) compares the hand-written chains of the search
   with the one from Buffy, and Buffy's chain with a hand-written simulator. It also checks the lower
   limits against the scheduler that always lets flow 0 go first and against one that drops packets by
   choice.
