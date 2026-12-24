@@ -1,6 +1,8 @@
 """Tests of the search for schedulers that keep a deadline (experiments/certsyn/deadline_study.py). Needs BUFFYC
 and a C compiler. python tests/test_deadline.py    One test: python tests/test_deadline.py NAME SEED"""
 
+import argparse
+import json
 import random
 import subprocess
 import sys
@@ -103,6 +105,130 @@ def test_programs_against_the_simulator(seed=0, count=3, seconds=4):
                 assert abs(x - loss) < 0.1 * loss + 1e-5, p
 
 
+def test_the_link_of_the_simulator(seed=0, seconds=3):
+    """Three small switches on one link, with the exact answer from the chain of the whole network. The packets
+    that the link loses are compared for a small buffer, and the time that packets spend there for a large one."""
+    n, rate, program = 3, 2, ((1,), (0,), (0,), study.SIZE + 1, study.SIZE + 1, 2)
+    P, queue, sent, lost0 = study.alone(program)
+    P, m = P.toarray(), len(queue)
+    joint = np.einsum("ax,by,cz->abcxyz", P, P, P).reshape(m**3, m**3)
+    brings = (sent[:, None, None] + sent[None, :, None] + sent[None, None, :]).ravel()
+    with tempfile.TemporaryDirectory() as d:
+        exe = f"{d}/sim"
+        subprocess.run(["cc", "-O3", "-o", exe, str(ROOT / "experiments/certsyn/deadline_sim.c")], check=True)
+        for room in (1, 60):
+            x = np.full((m**3, room + 1), 1 / m**3 / (room + 1))   # by the state of the switches and the queue
+            for _ in range(3000):
+                come, new, over = joint.T @ x, np.zeros_like(x), 0.0
+                for q in range(room + 1):
+                    left = np.maximum(q + brings - rate, 0)
+                    over += float(come[:, q] @ np.maximum(left - room, 0))
+                    np.add.at(new, (np.arange(m**3), np.minimum(left, room)), come[:, q])
+                x = new
+            args = [n, rate, room, seconds, 1 + seed, *program[3:], 1, 1, 0, 0]
+            lines = subprocess.run([exe, *map(str, args)], check=True, capture_output=True, text=True).stdout.split("\n")
+            c, took, waited = (np.array(line.split(), dtype=float) for line in lines[:3])
+            assert abs(c[1] / c[0] / lost0 - 1) < 0.01
+            share, exact = c[2] / c[0], over / (0.5 * n)
+            assert abs(share - exact) < 0.02 * exact + 1e-7, (share, exact)
+            if exact < 1e-9:                                       # Little's law, if no packet is lost at the link
+                there = took @ np.arange(len(took)) / took.sum() - waited @ np.arange(len(waited)) / waited.sum()
+                mean = float(x.sum(axis=0) @ np.arange(room + 1)) / (0.5 * n * (1 - lost0))
+                assert abs(there / mean - 1) < 0.02, (there, mean)
+                print(f"  a packet spends {there:.4f} steps at the link, exactly {mean:.4f}")
+            else:
+                print(f"  the link loses {share:.4%}, exactly {exact:.4%}")
+
+
+ORDER = (1, 1, 19, 1, 15), (1, 2, 1, 4, 0), (0, 0, 3, 0, 0), study.SIZE + 1, study.SIZE + 1, study.SIZE
+
+
+def test_a_proof_from_end_to_end(seconds=8):
+    """The full proof for a program of the search, its estimate, and a simulation of the whole network."""
+    r = study.prove((ORDER, 8))
+    late, d = np.array(r["late"]), r["deadline"]
+    assert late[d] <= study.LOSS < late[d - 1] and d - 1 < r["at"] <= d
+    guess = study.evaluate((ORDER, {x: 0 for x in study.ROOMS if x != 8}, True))
+    assert abs(guess["at"][8] - r["at"]) < 0.15 and abs(guess["lost"][8] / r["lost"] - 1) < 0.06
+    with tempfile.TemporaryDirectory() as folder:
+        exe = f"{folder}/sim"
+        subprocess.run(["cc", "-O3", "-o", exe, str(ROOT / "experiments/certsyn/deadline_sim.c")], check=True)
+        c, took, _ = study.simulate((exe, ORDER, 8, seconds, 3))
+    bad = (c[1] + c[2] + took.sum() - took.cumsum())[:len(late)] / c[0]
+    seen = bad > 2e-5
+    assert (bad[seen] <= late[seen] * 1.02).all() and (bad[seen] * 5 >= late[seen]).all()
+    print(f"  proved for {d} steps, estimate {guess['at'][8]:.3f} for {r['at']:.3f}, "
+          f"bound at most {(late[seen] / bad[seen]).max():.1f} times the simulated share")
+
+
+def test_the_estimate_of_a_program_that_reads_both_queues(room=40):
+    """The second estimate uses the chain with both queues. The first alone would be too low."""
+    p = (1,), (0,), (0,), study.SIZE, 7, 15
+    r, others = study.prove((p, room)), {x: 0 for x in study.ROOMS if x != room}
+    guess = study.evaluate((p, others, True))["at"][room]
+    P, queue, sent, lost = study.alone(p)
+    first = study.deadlines(P, queue, sent, lost, others, True)["at"][room]
+    assert abs(guess - r["at"]) < 0.05 < r["at"] - first
+    print(f"  proved {r['at']:.3f}, estimate {guess:.3f}, without flow 1 {first:.3f}")
+
+
+def test_a_program_that_flow_1_changes_for_good(room=40):
+    """Without flow 1, this program sends two packets at a time and pauses. Once flow 1 is in the way in state 4, the
+    register stays in state 5, and flow 0 goes first from then on. The estimate has to be for that."""
+    others = {x: 0 for x in study.ROOMS if x != room}
+    p = (36, 2, 20, 10, 1, 1), (0, 2, 0, 0, 1, 5), (1, 1, 3, 4, 5, 5), study.SIZE, 7, study.SIZE
+    a, b = (study.evaluate((x, others, True))["at"][room] for x in (p, ((1,), (0,), (0,), study.SIZE, 7, study.SIZE)))
+    first = study.deadlines(*study.alone(p), others, True, study.pair(p)[:4])["at"][room]
+    assert abs(a - b) < 0.01 and first < a - 1
+    print(f"  {a:.3f} steps, as for flow 0 first with {b:.3f}, and {first:.3f} if flow 1 is left out")
+
+
+def test_flow_1_has_a_limit_too():
+    """Flow 0 first is the best program for flow 0, but flow 1 then loses too much."""
+    p = study.KNOWN["flow 0 first"]
+    quick, full = study.evaluate((p, {}, True)), study.prove((p, 50))
+    for r in (quick, full):
+        assert r["loss"][0] < study.LOSS < r["loss"][1] < 10 * study.LOSS, r["loss"]
+    assert not quick["at"] and full["at"] is None and full["deadline"] is None
+    print(f"  flow 1 loses {full['loss'][1]:.2e}")
+
+
+def test_the_results_name_the_best_program():
+    """`finish` with made-up proofs: it keeps the best program for a room, and those that drop by choice apart."""
+    never, size = study.SIZE + 1, study.SIZE
+    programs = {((k,), (0,), (0,), never, never, keep): at for k, keep, at in
+                ((1, size, 20.5), (2, size, 19.5), (3, size, 21.5), (1, 15, 19.25), (2, 15, 20.25), (3, 15, 18.75))}
+    old = study.OUT, study.RESULTS, study.WRITTEN
+    with tempfile.TemporaryDirectory() as d:
+        log = Path(d) / "log.jsonl"
+        proofs = [(p, 12, at) for p, at in programs.items()]
+        proofs += [(study.KNOWN[n], r, 50.5) for n in ("for the backlog", "for the loss") for r in (3, 4, 6)]
+        log.with_suffix(".proofs.jsonl").write_text("".join(json.dumps(
+            {"program": p, "room": r, "loss": [0, 0], "at": at, "deadline": int(at) + 1, "lost": 0,
+             "late": [1.0] * (study.MOST + 1)}) + "\n" for p, r, at in proofs))
+        try:
+            study.OUT, study.RESULTS, study.WRITTEN = Path(d) / "out.json", Path(d), (12,)
+            study.finish(argparse.Namespace(log=str(log), top=3, jobs=2, simulate=0.02),
+                         [{"program": p, "at": {"12": at}} for p, at in programs.items()])
+            out = json.loads(study.OUT.read_text())
+            written = (Path(d) / "edge_deadline_12.buffy").read_text()
+        finally:
+            study.OUT, study.RESULTS, study.WRITTEN = old
+    assert out["rooms"]["12"]["at"] == 19.5 and out["with drops"]["12"]["at"] == 18.75
+    assert (out["tried"], out["tried with drops"]) == (6, 3) and "(backlog-p(ib0) >= 2)" in written
+
+
+def test_the_changes_of_the_search(count=4000):
+    """Random changes give programs that `tidy` leaves alone, and they add states often enough."""
+    rng = random.Random(7)
+    for p in (((1,), (0,), (0,), study.SIZE, 7, study.SIZE), ORDER):
+        new = [study.change(p, rng) for _ in range(count)]
+        assert all(study.tidy(q) == q and len(q[0]) <= 8 and q[5] == study.SIZE for q in new)
+        grew = sum(len(q[0]) > len(p[0]) for q in new)
+        assert grew > 0.05 * count, grew
+        print(f"  {grew} of {count} changes add a state")
+
+
 def test_the_least_deadline():
     """If only flow 0 counts, the best scheduler always lets it go first, and its waits are known."""
     P, queue, sent, lost = study.alone(study.KNOWN["flow 0 first"])
@@ -154,8 +280,14 @@ def test_dropping_by_choice_helps():
 
 def test_programs_that_run_in_a_cycle_are_skipped():
     """The link proof refuses a program with a period, and the search goes on with the next one."""
-    out = study.evaluate((((16, 19), (1, 0), (1, 0), study.SIZE + 1, study.SIZE + 1, study.SIZE), {}, True))
+    p = (16, 19), (1, 0), (1, 0), study.SIZE + 1, study.SIZE + 1, study.SIZE
+    assert not study.evaluate((p, {}, True))["at"]
+    out = study.deadlines(*study.alone(p), {}, True)
     assert not out["at"] and "period" in out["refused"]
+    print("  refused:", out["refused"])
+    # Flow 0 alone has one stationary distribution here, and the program with both queues has two.
+    out = study.evaluate((((12, 1, 1, 1, 5), (1, 2, 0, 3, 4), (0, 3, 4, 3, 4), 39, study.SIZE + 1, study.SIZE), {}, True))
+    assert not out["at"] and "several sets" in out["refused"]
     print("  refused:", out["refused"])
 
 

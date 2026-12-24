@@ -14,6 +14,8 @@ step. A second condition can let flow 1 go first when its queue is long.
 The search ranks programs by an estimate that leaves out part of the proof. The best ones for every room
 then get the full proof, from the chain that Buffy lists, and a simulation. The results go to
 results/deadline.json and some of the programs to results/edge_deadline_*.buffy.
+
+With --drops, the best programs also get a limit on the queue of flow 0, which drops packets by choice.
 """
 
 import argparse
@@ -43,7 +45,9 @@ OUT = RESULTS / "deadline.json"
 ROOMS = (3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50)
 WRITTEN = (3, 6, 12, 20, 50)                           # rooms whose programs also go to results/ as Buffy files
 MOST, SWITCHES, RATE = 100, 8, 5
+GUESS = 12, 3                                         # see `deadlines`; at most 7 and 2.4 where we compared them
 RUNS = 4                                              # simulations of a program
+FRONT, LIMITS = 5, range(10, 37)                      # best programs per room in the search, and limits for them
 # A program: (thresholds, next state after a send, next state after any other step, g, h, keep). Flow 0 goes in
 # state s if it has at least thresholds[s] packets, unless flow 1 has g or more and flow 0 fewer than h. A packet of
 # flow 0 that finds `keep` others is dropped.
@@ -102,9 +106,23 @@ def crossing(total: np.ndarray, limit: float) -> float | None:
 COMES = {0: ((0, .9), (1, .1)), 1: ((0, .4), (1, .3), (2, .3))}       # packets of flow 0, by phase
 
 
+def settle(P) -> tuple[np.ndarray, np.ndarray]:
+    """The states that a chain keeps coming back to, and its stationary distribution over them."""
+    kinds, part = connected_components(P, connection="strong")
+    E = P.tocoo()
+    stay = np.setdiff1d(np.arange(kinds), part[E.row[part[E.row] != part[E.col]]])
+    if len(stay) > 1:
+        raise ValueError("the program has several sets of states that it never leaves")
+    one = np.flatnonzero(part == stay[0])
+    P = P[one][:, one]
+    A, T = (sp.identity(len(one), format="csc") - P.T).tocsc(), P.T.tocsr()
+    pi = np.append(1.0, splu(A[1:, 1:]).solve(T[1:, [0]].toarray().ravel()))      # the first state has weight 1
+    return one, pi / pi.sum()
+
+
 def alone(program):
     """The chain of flow 0 alone, by hand, as if flow 1 never had g packets: P, and per state what the queue holds
-    and what was sent, and the share of flow 0 that is lost."""
+    and what was sent, and the share of flow 0 that is lost. States that the chain leaves for good are left out."""
     t, after, other, _, _, keep = program
     index, todo, moves, lost = {(0, 0, 0, 0): 0}, [(0, 0, 0, 0)], [], []
     while todo:
@@ -122,15 +140,14 @@ def alone(program):
                 lost.append((index[x], p * max(x[1] + k - keep, 0)))
     n, (a, b, p) = len(index), zip(*moves)
     P, states = sp.csr_matrix((p, (a, b)), shape=(n, n)), np.array(list(index))
-    A = (sp.identity(n, format="csc") - P.T).tolil()
-    A[0, :] = 1.0
-    pi = splu(A.tocsc()).solve(np.eye(1, n)[0])
-    return P, states[:, 1], states[:, 3], sum(pi[x] * c for x, c in lost) / RATES["drops0"]
+    one, weight = settle(P)
+    pi = np.zeros(n)
+    pi[one] = weight
+    return P[one][:, one], states[one, 1], states[one, 3], sum(pi[x] * c for x, c in lost) / RATES["drops0"]
 
 
 def pair(program):
-    """The same with the queue of flow 1, and the share of flow 1 that is lost as well. States that the chain leaves
-    for good are left out."""
+    """The same with the queue of flow 1, and the share of flow 1 that is lost as well."""
     *table, g, h, keep = program
     t, after, other = map(np.array, table)
     shape = 2, keep + 1, len(t), 2, SIZE + 1
@@ -150,17 +167,26 @@ def pair(program):
     P = sp.csr_matrix((p, (a, b)), shape=(n, n))
     seen = np.sort(breadth_first_order(P, 0, return_predecessors=False))
     P = P[seen][:, seen]
-    kinds, part = connected_components(P, connection="strong")
-    E = P.tocoo()
-    stay = np.setdiff1d(np.arange(kinds), part[E.row[part[E.row] != part[E.col]]])
-    if len(stay) > 1:
-        raise ValueError("the program has several sets of states that it never leaves")
-    one = part == stay[0]
+    one, pi = settle(P)
     P, seen = P[one][:, one], seen[one]
-    A, T = (sp.identity(len(seen), format="csc") - P.T).tocsc(), P.T.tocsr()
-    pi = np.append(1.0, splu(A[1:, 1:]).solve(T[1:, [0]].toarray().ravel()))      # the first state has weight 1
-    pi /= pi.sum()
     return P, q0[seen], sent[seen], *(float(pi @ x[seen]) / a for x, a in zip((lost0, lost1), RATES.values()))
+
+
+def alike(one, other, steps: int = 40) -> bool:
+    """Whether two chains (P, packets sent) send about the same numbers of packets in windows of 1 to `steps` steps:
+    the chances of at least k packets differ by at most 2%, down to 1 in a million."""
+    laws = []
+    for P, sent in (one, other):
+        states, pi = settle(P)
+        V, T, go = np.zeros((len(states), steps + 1)), P[states][:, states].T.tocsr(), sent[states] > 0
+        V[:, 0] = pi                                               # [state, packets sent so far]
+        for _ in range(steps):
+            V = T @ V
+            V[go, 1:] = V[go, :-1].copy()
+            V[go, 0] = 0.0
+            laws.append(V.sum(axis=0)[::-1].cumsum())
+    a, b = (np.array(x) for x in (laws[:steps], laws[steps:]))
+    return bool((np.abs(a - b) <= 0.02 * np.minimum(a, b) + 1e-6).all())
 
 
 class Rough(Link):
@@ -169,12 +195,35 @@ class Rough(Link):
     def _beyond(self, b, horizon, first=False):
         return np.zeros(len(b))
 
+    def guess(self, room: int) -> float:
+        """About `lost(room, 2)`, in a quarter of the time. The sharper bound is the sum of a term for each length of
+        window. This takes the terms of `lost(room, 1)`, and interpolates how much smaller those of `lost(room, 2)` are."""
+        def term(n, newest):
+            near = min(newest, n - 1)
+            size = 2 ** int(np.ceil(np.log2(self.top * (n - 1 - near) + 2)))
+            key = near, n == 1
+            if key not in paths:
+                paths[key] = self._paths(room, near, n == 1)
+            return self._window(n, near, size, theta, paths[key])
 
-def deadlines(P, queue, sent, lost0: float, best: dict, quick: bool) -> dict:
+        theta, paths, every = self._theta(), {}, np.arange(1, self.horizon + 1)
+        terms = np.array([term(n, 1) for n in every])
+        some = [*range(1, 13), *range(14, 40, 4), *range(45, 100, 9), *range(110, self.horizon, 28), self.horizon]
+        ratio = [term(n, 2) / terms[n - 1] if terms[n - 1] > 1e-30 else 1.0 for n in some]
+        return float(terms @ np.interp(every, some, ratio))
+
+
+def deadlines(P, queue, sent, lost0: float, best: dict, quick: bool, both=None) -> dict:
     """`at[room]`: the deadline, as in `crossing`, or None, if the switch loses the share lost0 of flow 0.
-    `best` has the deadlines to beat. Rooms where the wait at the switch alone is as long are skipped."""
+    `best` has the deadlines to beat. Rooms where the wait at the switch alone is as long are skipped.
+
+    For the search, `quick` gives an estimate. For a program that reads the queue of flow 1, the chain is that of
+    flow 0 alone, and `both` has the same four things from the chain with both queues. The estimate takes the
+    loss and the waits at the switch from there, and what the link does from flow 0 alone."""
     try:
         m, here = Module(P, sent), delay.switch(P, queue, sent, MOST)
+        if both and crossing(lost0 + here[0], LOSS) is not None:
+            lost0, here = both[3], delay.switch(*both[:3], MOST)
     except ValueError as problem:                                  # a program that runs in a fixed cycle, for example
         return {"at": {}, "refused": str(problem)}
     out = {"switch": crossing(lost0 + here[0], LOSS), "at": {}, "lost": {}}
@@ -184,22 +233,31 @@ def deadlines(P, queue, sent, lost0: float, best: dict, quick: bool) -> dict:
     offered, held = SWITCHES * RATES["drops0"], max(rooms) + SWITCHES
     link = Rough([(m, SWITCHES)], RATE, held, 250) if quick else Link([(m, SWITCHES)], RATE, held, longer=1e-8)
     on = None
+
+    def beats(lost, waits, r) -> bool:
+        at = crossing(lost + waits, LOSS)
+        return at is not None and at < best.get(r, MOST)
+
     for r in rooms:
-        lost = lost0 + link.lost(r) / offered
-        if not quick or LOSS < lost < 10 * LOSS:                   # the sharper bound takes longer
-            lost = lost0 + link.lost(r, 1 if quick else 2) / offered
-        out["lost"][r] = lost
-        least_at = crossing(lost + here[0], LOSS)                  # if no packet waits at the link
-        if least_at is not None and least_at < best.get(r, MOST):
-            if on is None and quick:
+        if quick:
+            # A sharp bound on the loss at the link takes long. A program first has to have a chance if this bound
+            # is GUESS times smaller than a faster one.
+            if not beats(lost0 + link.lost(r) / offered / GUESS[0], here[0], r):
+                continue
+            if on is None:
                 free = Rough([(m, SWITCHES - 1), (delay.always(1), 1)], RATE, held, 250)
                 on = delay._over(link, MOST, SWITCHES, offered), delay._over(free, MOST)
-            elif on is None:
-                on = delay.links(m, SWITCHES, [([], RATE)], MOST, held, given=link)
+            waits = delay.total(here, delay.within(on, r, RATE))
+            if beats(lost0 + link.lost(r, 1, longest=120) / offered / GUESS[1], waits, r):
+                out["lost"][r] = lost = lost0 + link.guess(r) / offered
+                out["at"][r] = crossing(lost + waits, LOSS)
+            continue
+        out["lost"][r] = lost = lost0 + link.lost(r, 2) / offered
+        if beats(lost, here[0], r):                                # if no packet waits at the link
+            on = on or delay.links(m, SWITCHES, [([], RATE)], MOST, held, given=link)
             total = lost + delay.total(here, delay.within(on, r, RATE))
             out["at"][r] = crossing(total, LOSS)
-            if not quick:
-                out.setdefault("late", {})[r] = total.tolist()
+            out.setdefault("late", {})[r] = total.tolist()
     return out
 
 
@@ -209,10 +267,9 @@ def evaluate(job) -> dict:
     program, best, quick = job
     out = {"program": program, "loss": None, "at": {}}
 
-    def improved(found: dict) -> bool:
-        out.update(found)
-        out["at"] = {r: x for r, x in out["at"].items() if x is not None and x < best.get(r, MOST)}
-        return bool(out["at"])
+    def with_deadlines(*chain) -> dict:
+        found = deadlines(*chain)
+        return out | found | {"at": {r: x for r, x in found["at"].items() if x is not None and x < best.get(r, MOST)}}
 
     if not quick:
         k = compiled(program)
@@ -222,18 +279,25 @@ def evaluate(job) -> dict:
                 raise ValueError(f"Buffy's chain loses {x} and the hand-written one {y}: {program}")
         if max(loss) > LOSS:
             return out
-        return out | deadlines(k.P, k.var("edge_ib0"), k.var("edge_sent"), loss[0], best, False)
-    # First as if flow 1 never got in the way, which is fast. This leaves out most programs.
-    P, queue, sent, lost0 = alone(program)
-    if lost0 > LOSS or not improved(deadlines(P, queue, sent, lost0, best, True)):
-        return out | {"at": {}}
-    P, queue, sent, *loss = pair(program)
-    out["loss"] = loss
+        return with_deadlines(k.P, k.var("edge_ib0"), k.var("edge_sent"), loss[0], best, False)
+    # Flow 0 as if flow 1 never got in the way. This chain is small.
+    try:
+        chain = alone(program)
+        both = pair(program) if chain[3] <= LOSS else None
+    except ValueError as problem:
+        return out | {"refused": str(problem)}
+    if both is None:
+        return out
+    out["loss"] = loss = both[3:]
     if max(loss) > LOSS:
-        return out | {"at": {}}
-    if program[3] <= SIZE:
-        improved(deadlines(P, queue, sent, loss[0], best, True))
-    return out
+        return out
+    if program[3] > SIZE:
+        return with_deadlines(*chain, best, True)
+    # Flow 1 can change what a program sends for good, for example if its register then never gets back. In that
+    # case, the link needs the chain with both queues as well, which takes much longer.
+    if alike((chain[0], chain[2]), (both[0], both[2])):
+        return with_deadlines(*chain, best, True, both[:4])
+    return with_deadlines(*both[:4], best, True)
 
 
 # ---------------------------------------------------------------------------------------- the search
@@ -267,20 +331,25 @@ def rhythms():
 
 
 def change(program, rng: random.Random, drop: bool = False):
-    """One or two random changes to a program. With `drop`, it may start to drop packets by choice."""
+    """One to three random changes to a program. With `drop`, it may start to drop packets by choice."""
     t, sent, held, g, h, keep = program
     t, sent, held, never = list(t), list(sent), list(held), SIZE + 1
-    for _ in range(rng.choice((1, 1, 2))):
+    for _ in range(rng.choice((1, 1, 1, 2, 2, 3))):
         n, kind = len(t), rng.random()
         s = rng.randrange(n)
         if kind < 0.48:
             t[s] = min(max(t[s] + rng.choice((-6, -3, -2, -1, 1, 2, 3, 6)), 1), never)
-        elif kind < 0.54:
+        elif kind < 0.51:
             t[s] = rng.choice(t)
+        elif kind < 0.56:                                           # all thresholds above 1
+            by = rng.choice((.7, .85, 1.15, 1.35))
+            t = [x if x == 1 else min(max(round(x * by), 1), never) for x in t]
         elif kind < 0.68:
             rng.choice((sent, held))[s] = rng.randrange(n)
         elif kind < 0.75 and n < 8:                                 # a copy of a state, with one way into it
-            t.append(t[s]), sent.append(sent[s]), held.append(held[s])
+            # `tidy` would merge the copy with the state again if it kept the threshold.
+            t.append(min(max(t[s] + rng.choice((-6, -3, -2, -1, 1, 2, 3, 6)), 1), never))
+            sent.append(sent[s]), held.append(held[s])
             rng.choice((sent, held))[rng.randrange(n)] = n
         elif kind < 0.80 and n > 1:
             for x in (t, sent, held):
@@ -306,8 +375,8 @@ def change(program, rng: random.Random, drop: bool = False):
 
 
 def tidy(program):
-    """The same program without states that are never reached or that act like another one. The states are numbered
-    in the order in which they come up."""
+    """The same program without states that are never reached or that act like another one, and without a condition
+    that never matters. The states are numbered in the order in which they come up."""
     t, sent, held, g, h, keep = program
     kind = list(t)                                                 # states of one kind act alike
     while True:
@@ -325,6 +394,8 @@ def tidy(program):
             if x not in order:
                 order.append(x), todo.append(x)
     at = {s: i for i, s in enumerate(order)}
+    if h <= max(min(t[s] for s in order), 1):                      # the condition on flow 1 never matters
+        g = SIZE + 1
     return (tuple(t[s] for s in order), tuple(at[sent[s]] for s in order), tuple(at[held[s]] for s in order), g,
             h if g <= SIZE else SIZE + 1, keep)
 
@@ -342,11 +413,12 @@ def search(a) -> dict:
 
     def note(r: dict):
         for room, at in r["at"].items():
-            if at is not None:
-                f = front[int(room)]
+            f = front[int(room)]
+            # Programs with the same estimate differ only in ways that make no difference.
+            if at is not None and all(abs(at - x) > 1e-6 for x, _ in f):
                 f.append((at, r["program"]))
                 f.sort(key=lambda x: x[0])
-                del f[4:]
+                del f[FRONT:]
 
     if log_file.exists():
         for line in log_file.read_text().splitlines():
@@ -356,7 +428,7 @@ def search(a) -> dict:
     first = [tidy(p) for p in [*rhythms(), *first_round()]]
     first += [(*p[:3], SIZE, 8, SIZE) for p in first]               # flow 1 goes first if its queue is full
     if a.drops:                                                     # the best programs so far, with a shorter queue
-        first += [(*tidy(f[0][1])[:5], keep) for f in front.values() if f for keep in (14, 17, 20, 24, 28, 32)]
+        first += [(*x[1][:5], keep) for keep in LIMITS for i in range(FRONT) for f in front.values() for x in f[i:i + 1]]
     todo, began, shown = [p for p in first if p not in seen], time.time(), time.time()
     with ProcessPoolExecutor(a.jobs) as pool, log_file.open("a") as out:
         running = set()
@@ -373,8 +445,9 @@ def search(a) -> dict:
                 if p in seen:
                     continue
                 seen.add(p)
-                # A new program has to beat the fourth best for some room.
-                running.add(pool.submit(evaluate, (p, {r: f[-1][0] for r, f in front.items() if len(f) == 4}, True)))
+                # A new program has to beat the last of the best ones for some room, or come near while there are few.
+                best = {r: f[-1][0] if len(f) == FRONT else f[0][0] + 2 for r, f in front.items() if f}
+                running.add(pool.submit(evaluate, (p, best, True)))
             if not running:
                 break
             done, running = wait(running, return_when=FIRST_COMPLETED)
@@ -382,6 +455,9 @@ def search(a) -> dict:
                 r = x.result()
                 note(r)
                 out.write(json.dumps(r) + "\n")
+                bare = (*r["program"][:5], SIZE)
+                if r["at"] and bare not in seen:                    # the same program without the limit
+                    todo.insert(0, bare)
             out.flush()
             if time.time() - shown > 20:
                 shown = time.time()
@@ -423,14 +499,15 @@ def simulate(job) -> dict:
 def finish(a, rows: dict):
     """The full proof for the best candidates of the search, and simulations of the winners. The programs that drop
     packets by choice, if the search tried any, are kept apart."""
-    by_choice, jobs = [r for r in rows if plain(r["program"])[5] < SIZE], []
-    out = {"limit": LOSS, "switches": SWITCHES, "rate": RATE, "tried": len({plain(r["program"]) for r in rows}),
-           "tried with drops": len({plain(r["program"]) for r in by_choice}), "rooms": {}, "with drops": {}}
-    for some in ([r for r in rows if plain(r["program"])[5] == SIZE], by_choice):
+    rows, jobs = [r | {"program": tidy(plain(r["program"]))} for r in rows], []
+    by_choice = [r for r in rows if r["program"][5] < SIZE]
+    out = {"limit": LOSS, "switches": SWITCHES, "rate": RATE, "tried": len({r["program"] for r in rows}),
+           "tried with drops": len({r["program"] for r in by_choice}), "rooms": {}, "with drops": {}}
+    for some in ([r for r in rows if r["program"][5] == SIZE], by_choice):
         for room in map(str, ROOMS):
             # Programs with the same estimate differ only in ways that make no difference.
-            f = {round(r["at"][room], 9): tidy(plain(r["program"])) for r in some if r["at"].get(room) is not None}
-            jobs += [(f[at], int(room)) for at in sorted(f)[:a.top]]
+            f = {round(r["at"][room], 6): r["program"] for r in some if r["at"].get(room) is not None}
+            jobs += [((*f[at][:5], keep), int(room)) for at in sorted(f)[:a.top] for keep in {f[at][5], SIZE}]
     known = [(KNOWN[name], room) for name in ("for the backlog", "for the loss") for room in (3, 4, 6)]
     proof_file = Path(a.log).with_suffix(".proofs.jsonl")          # finished proofs, for the next call
     found = [json.loads(x) for x in proof_file.read_text().splitlines()] if proof_file.exists() else []
