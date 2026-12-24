@@ -1,0 +1,16 @@
+# Eight crossbars that share two links, for floors_study.py. Every crossbar has two outputs with 0.4 packets
+# offered per step each. All first outputs go to link x and all second outputs to link y.
+
+[module.xbar]
+count = 8
+offered = { out0 = 0.4, out1 = 0.4 }
+
+[link.x]
+rate = 5
+room = 1
+takes = ["xbar.out0"]
+
+[link.y]
+rate = 5
+room = 1
+takes = ["xbar.out1"]

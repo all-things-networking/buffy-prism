@@ -20,8 +20,9 @@ MODELS = ROOT / "experiments/certsyn/models"
 QUEUES = ("a", "b", "c")
 
 
-def random_method(rng: random.Random) -> str:
-    """A method with three queues, up to three registers, locals and nested branches."""
+def random_method(rng: random.Random, nested: bool = False) -> str:
+    """A method with three queues, up to three registers, locals and nested branches. `nested`: with a choice
+    between the lengths of all queues."""
     regs = [f"r{i}" for i in range(rng.randint(1, 3))]
     names, nums = [], []
 
@@ -47,6 +48,11 @@ def random_method(rng: random.Random) -> str:
     for i in range(rng.randint(1, 3)):
         body += [f"local int n{i};", f"n{i} = {num(2)};"]
         nums.append(f"n{i}")
+    if nested:
+        a, b, c = rng.sample(QUEUES, 3)
+        body += ["local int pick;", f"pick = {bit(2)} ? backlog-p({a}) : ({bit(rng.randint(0, 1))} ? backlog-p({b}) "
+                                    f": backlog-p({c}));"]
+        nums += ["pick"] * 3
     for _ in range(rng.randint(1, 4)):
         r = rng.choice(regs)
         body.append(rng.choice([f"{r} = {num(1)};", f"if ({bit(1)}) {{ {r} = {num(1)}; }} else {{ {rng.choice(regs)} "
@@ -123,12 +129,12 @@ def test_ages_cannot_be_raised():
 
 def test_stages_agree_with_the_layout_pass():
     """If every length has its own port, both find the same stages and ports. If a port may choose
-    its queue, the layout pass sometimes counts a port too many or finds no layout, and the types
-    then find the layout without a choice."""
+    its queue, the layout pass sometimes counts a port too many or finds no layout. The types then find
+    the layout without a choice, or one that is at least as good."""
     rng, chosen = random.Random(100), 0
     hw = Hardware(registers=99, depth=99)
-    for _ in range(600):
-        text = random_method(rng)
+    for n in range(1000):
+        text = random_method(rng, nested=n >= 600)
         found = {}
         for addressed in (False, True):
             rd = Reader(text, "m")
@@ -149,9 +155,51 @@ def test_stages_agree_with_the_layout_pass():
         except Unsupported:
             assert found[True] is None
             continue
-        assert (t.stages, t.ports) in (found[True], found[False])
+        assert (t.stages, t.ports) in (found[True], found[False]) or \
+            found[True] and t.stages <= found[True][0] and t.ports <= found[True][1]
         chosen += found[True] != found[False]
     assert chosen >= 10
+
+
+def test_a_choice_between_lengths_that_are_used_elsewhere():
+    """Every length has its own port, so the choice is made after the reads, when its conditions are known."""
+    text = """m(buffer a, buffer b, buffer c, buffer o) {
+        global int<0..1> t = 0;
+        local int n;
+        local bool late;
+        late = backlog-p(a) + backlog-p(b) + backlog-p(c) > 5;
+        n = late ? backlog-p(a) : (t == 1 ? backlog-p(b) : backlog-p(c));
+        if (n > 1) { move-p(a, o, 1); } else { move-p(b, o, 1); move-p(c, o, 1); }
+        t = 1 - t;
+    }"""
+    for addressed in (True, False):
+        t = infer(text, "m", addressed)
+        assert (t.stages, t.ports) == (6, 3)
+    assert check(text, "m", Hardware(pace=5, reads=3), 0) and not check(text, "m", Hardware(pace=6, reads=3), 0)
+
+
+def test_registers_that_pass_a_decision_on():
+    """`go1` hands a decision to `go2`, and `keep` copies it for another use."""
+    body = """m(buffer a, buffer b, buffer o) {
+        global int<0..1> go1 = 0; global int<0..1> go2 = 0; global int<0..1> keep = 0;
+        local bool next;
+        next = backlog-p(b) > 1%s;
+        if (go2 == 1) { move-p(a, o, 1); }
+        %s
+        go2 = go1;
+        go1 = next ? 1 : 0;
+    }"""
+    t = infer(body % ("", ""), "m")
+    assert t.delays == {2} and t.acting() == view(["b"], atleast2=2) and not t.home
+    t = infer(body % (" && keep == 0", "keep = go1;"), "m")
+    assert t.acting() == view(["b"], atleast2=2) and set(t.home) == {"go1", "keep"}
+    assert (t.reader.g.nodes[t.sends[0][0]][:2], t.sends[0][1]) == (("reg", "go1"), 1)
+    try:
+        infer("m(buffer a, buffer o) { if (backlog-p(a) > 0) { global int<0..1> r = 0; r = 1 - r; "
+              "if (r == 1) { move-p(a, o, 1); } } }", "m")
+    except Unsupported:
+        return
+    raise AssertionError("a register inside a branch")
 
 
 def run_export(text: str, history: list[dict], names: list[str]) -> list[list[int]]:
@@ -160,27 +208,34 @@ def run_export(text: str, history: list[dict], names: list[str]) -> list[list[in
 
     def read():
         k = next(it)
-        if k in (0, 1, 2, 4):
+        if k < 5:
             return k, next(it)
-        if k == 3:
-            return k, next(it), next(it)
+        if k == 7:
+            return k, read()
+        if k == 8:
+            return k, next(it), read(), next(it)
         return (k, next(it), read(), read()) if k == 5 else (k, read(), read(), read())
 
     def skip_view():
         for _ in range(3 * next(it)):
             next(it)
-    upd = []
-    for _ in range(next(it)):
+    upd, (_, _, count) = [], (next(it), next(it), next(it))
+    for _ in range(count):
+        next(it)
         upd.append(read())
         skip_view()
     sends = [(next(it), read()) for _ in range(next(it))]
     ops = [lambda a, b: a + b, lambda a, b: a - b, lambda a, b: a * b, min, max, lambda a, b: int(a < b),
-           lambda a, b: int(a <= b), lambda a, b: int(a == b), lambda a, b: int(a != 0 and b != 0)]
+           lambda a, b: int(a <= b), lambda a, b: int(a == b), lambda a, b: int(a != 0 and b != 0),
+           lambda a, b: int(a != 0 or b != 0), lambda a, b: int(a > b), lambda a, b: int(a >= b),
+           lambda a, b: int(a != b)]
 
     def value(e, y, s):
-        return (e[1] if e[0] == 0 else y[names[e[1]]] if e[0] == 2 else int(y[names[e[1]]] >= e[2]) if e[0] == 3
-                else s[e[1]] if e[0] == 4 else ops[e[1]](value(e[2], y, s), value(e[3], y, s)) if e[0] == 5
-                else value(e[2] if value(e[1], y, s) else e[3], y, s))
+        k = e[0]
+        return (e[1] if k == 0 else y[names[e[1]]] if k == 2 else int(y[names[e[1]]] > 0) if k == 3
+                else s[e[1]] if k == 4 else ops[e[1]](value(e[2], y, s), value(e[3], y, s)) if k == 5
+                else value(e[2] if value(e[1], y, s) else e[3], y, s) if k == 6 else 1 - value(e[1], y, s) if k == 7
+                else ops[e[1]](value(e[2], y, s), e[3]))
     out, s = [], None
     for y, init in history:
         s = init if s is None else s
@@ -191,8 +246,8 @@ def run_export(text: str, history: list[dict], names: list[str]) -> list[list[in
 
 def test_the_export_means_the_same():
     rng, seen = random.Random(3), 0
-    for _ in range(400):
-        text = random_method(rng)
+    for n in range(400):
+        text = random_method(rng, nested=n % 4 == 0)
         t = infer(text, "m", False)
         regs, g = [r for c in t.groups for r in c], t.reader.g
         numbers = export(t, t.acting())
@@ -206,34 +261,67 @@ def test_the_export_means_the_same():
     assert seen > 2000
 
 
-def test_the_verified_checker():
-    """The recorded pipeline programs pass lean/Observation.lean, and ages that are one step too old fail."""
+def least_pace(t) -> int:
+    """The fewest stages per step for which the decisions are in time."""
+    return max([1, *(-(-t.ready[i] // (d + 1)) for i, d in t.sends)])
+
+
+def verified(files: dict[str, str]) -> dict[str, str] | None:
+    """What lean/Observation.lean says about exported methods: "" or the parts that it rejects."""
     lean = shutil.which("lean") or str(Path.home() / ".elan" / "bin" / "lean")
     if not Path(lean).exists():
         print("skipped: Lean is not installed")
-        return
+        return None
     with tempfile.TemporaryDirectory(prefix="certsyn-") as tmp:
-        good, bad = [], []
-        for path in sorted((ROOT / "experiments/certsyn/results").glob("*_pipe_sketch_*.buffy")) + \
-                sorted((ROOT / "experiments/certsyn/results").glob("sched_port_sketch_*.buffy")):
-            t = infer(path.read_text(), "xbar" if path.name.startswith("xbar") else "sched")
-            w = t.acting()
-            for out, sees in ((good, w), (bad, later(w, 1))):
-                if sees or out is good:
-                    f = Path(tmp) / f"{path.stem}_{len(out)}_{'ok' if out is good else 'old'}"
-                    f.write_text(export(t, sees))
-                    out.append(str(f))
-            if any(t.written.values()):    # a register that claims to hold older news than it does
-                t.written = {r: later(w, 1) for r, w in t.written.items()}
-                f = Path(tmp) / f"{path.stem}_register"
-                f.write_text(export(t, t.acting()))
-                bad.append(str(f))
-        r = subprocess.run([lean, "--run", "Observation.lean", *good, *bad], cwd=ROOT / "lean", text=True,
-                           capture_output=True)
-    lines = [x for x in r.stdout.splitlines() if x.startswith(("accepted", "REJECTED"))]
-    assert len(good) == 16 and len(bad) > 16 and len(lines) == len(good) + len(bad), r.stdout + r.stderr
-    assert all(x.startswith("accepted") for x in lines[:16])
-    assert all(x.startswith("REJECTED") for x in lines[16:])
+        for name, text in files.items():
+            (Path(tmp) / name).write_text(text)
+        r = subprocess.run([lean, "--run", "Observation.lean", *(str(Path(tmp) / n) for n in files)],
+                           cwd=ROOT / "lean", text=True, capture_output=True)
+    lines = [x.rsplit(" ", 1) for x in r.stdout.splitlines() if x.startswith(("accepted ", "REJECTED "))]
+    assert len(lines) == len(files), r.stdout + r.stderr
+    return {Path(f).name: "" if x == "accepted" else x.removeprefix("REJECTED ") for x, f in lines}
+
+
+def test_the_verified_checker():
+    """The recorded pipeline programs pass lean/Observation.lean. Ages that are one step too old fail, and so
+    does a pipeline with one stage less per step than the types say."""
+    files, want = {}, {}
+    results = ROOT / "experiments/certsyn/results"
+    for path in sorted([*results.glob("*_pipe_sketch_*.buffy"), *results.glob("sched_port_sketch_*.buffy")]):
+        t = infer(path.read_text(), "xbar" if path.name.startswith("xbar") else "sched")
+        w, pace = t.acting(), least_pace(t)
+        cases = {"ok": (w, pace, ""), "fast": (w, pace - 1, "stages")}
+        if w:
+            cases["old"] = later(w, 1), pace, "views"
+        for kind, (sees, stages, why) in cases.items():
+            files[f"{path.stem}_{kind}"], want[f"{path.stem}_{kind}"] = export(t, sees, stages), why
+        if any(t.written.values()):        # a register that claims to hold older news than it does
+            t.written = {r: later(w, 1) for r, w in t.written.items()}
+            files[f"{path.stem}_register"], want[f"{path.stem}_register"] = export(t, t.acting(), pace), "views"
+    assert len([w for w in want.values() if not w]) == 16 and len(want) > 48
+    assert verified(files) in (want, None)
+
+
+def test_the_verified_checker_on_random_methods(count=150):
+    """Lean finds the views and the stages of random methods, with and without ports that choose their queue."""
+    rng, files, fast = random.Random(12), {}, {}
+    for n in range(count):
+        text = random_method(rng, nested=n % 2 == 0)
+        for addressed in (False, True):
+            try:
+                t = infer(text, "m", addressed)
+            except Unsupported:
+                continue
+            pace = least_pace(t)
+            files[f"{n}_{addressed}"] = export(t, t.acting(), pace)
+            if pace > 1:
+                fast[f"{n}_{addressed}_fast"] = export(t, t.acting(), pace - 1)
+    said = verified(files | fast)
+    if said:
+        assert len(files) > 1.5 * count and not any(said[n] for n in files), {n: said[n] for n in files if said[n]}
+        best = sum(said[n] == "stages" for n in fast)
+        print(f"  {len(files)} accepted, {best} of {len(fast)} rejected with one stage less per step")
+        assert best > .95 * len(fast)
 
 
 def test_views():

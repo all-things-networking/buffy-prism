@@ -84,6 +84,7 @@ class Types:
     ready: dict[int, int]                  # node -> stage
     groups: list[tuple[str, ...]]          # registers that are updated together
     chain: dict[tuple, int]                # group -> operations chained in its update
+    home: dict[str, int]                   # register -> stage
     ports: int                             # queue lengths read per step
     sends: list[tuple[int, int]]           # per guarded move: decision node, steps it is held
 
@@ -164,8 +165,8 @@ def _together(g, nxt: dict[str, int]) -> list[tuple[str, ...]]:
 
 
 def _stages(g, order, nxt: dict[str, int], addressed: bool):
-    """The first stage after which every node is ready, the operations chained in every register
-    update, and the ports of the length memory. None if something needs itself."""
+    """The first stage after which every node is ready, the stage of every register update and the
+    operations chained in it, and the ports of the length memory. None if something needs itself."""
     groups = _together(g, nxt)
     home = {r: c for c in groups for r in c}
     inner: dict[int, tuple] = {}           # nodes between the reads and the writes of a group
@@ -191,6 +192,8 @@ def _stages(g, order, nxt: dict[str, int], addressed: bool):
                 if len(tops) == 1:
                     port[i] = tops.pop()
         port |= {i: i for i in picks if i not in port and i in port.values()}
+        serve = {p for i, p in port.items() if g.nodes[i][0] == "len"}
+        port = {i: p for i, p in port.items() if p in serve}       # the others choose between values
     reads = {port.get(i, i) for i in order if g.nodes[i][0] == "len"}
     open_, ready, chain = set(), {}, {}
 
@@ -245,7 +248,7 @@ def _stages(g, order, nxt: dict[str, int], addressed: bool):
             group(c)
     except RecursionError:
         return None
-    return ready, {c: d for c, (_, d) in chain.items()}, groups, len(reads)
+    return ready, chain, groups, len(reads)
 
 
 def _held(g, guard: int, nxt: dict[str, int], uses: dict[int, set]) -> tuple[int, int]:
@@ -266,6 +269,8 @@ def _held(g, guard: int, nxt: dict[str, int], uses: dict[int, set]) -> tuple[int
 def infer(text: str, name: str, addressed: bool = True, reader: Reader | None = None) -> Types:
     rd = reader or Reader(text, name)
     g = rd.g
+    if any(r not in rd.env for r in rd.registers):
+        raise Unsupported("a register that is declared inside a branch")
     nxt = {r: rd.env[r] for r in rd.registers}
     guards = [c for c, *_ in rd.moves if g.value(c) is None]
     live: set[str] = set()                 # registers that a send depends on
@@ -293,23 +298,30 @@ def infer(text: str, name: str, addressed: bool = True, reader: Reader | None = 
         for a in g.args(i):
             if i not in plain:
                 uses[a].add(i)
-    sends = [_held(g, c, nxt, uses) for c in guards]
-    held = set()                           # the registers that hold a decision on its way
-    for c, (_, d) in zip(guards, sends):
-        i = c
-        for _ in range(d):
-            while g.nodes[i][0] in ("not", "num"):
-                i = g.nodes[i][1]
-            held.add(g.nodes[i][1])
-            i = nxt[g.nodes[i][1]]
+    while True:
+        sends = [_held(g, c, nxt, uses) for c in guards]
+        held = set()                       # the registers that hold a decision on its way
+        for c, (_, d) in zip(guards, sends):
+            i = c
+            for _ in range(d):
+                while g.nodes[i][0] in ("not", "num"):
+                    i = g.nodes[i][1]
+                held.add(g.nodes[i][1])
+                i = nxt[g.nodes[i][1]]
+        keep = {r: v for r, v in nxt.items() if r not in held}
+        inside = g.below([*(i for i, _ in sends), *keep.values()])
+        both = {i for i in inside if g.nodes[i][0] == "reg" and g.nodes[i][1] in held}
+        if not both:
+            break
+        for i in both:                     # another register copies it, so it is a register like the others
+            uses[i].add(i)
     seen, written = views(g, order, nxt)
-    keep = {r: v for r, v in nxt.items() if r not in held}
-    inside = g.below([*(i for i, _ in sends), *keep.values()])
     found = _stages(g, inside, keep, addressed)
     if found is None:
         raise Unsupported("a register or the length memory is needed before it is ready")
     ready, chain, groups, ports = found
-    return Types(rd, seen, written, ready, groups, chain, ports, sends)
+    return Types(rd, seen, written, ready, groups, {c: d for c, (_, d) in chain.items()},
+                 {r: s for c, (s, _) in chain.items() for r in c}, ports, sends)
 
 
 # --- checking a declared type ---------------------------------------------------------------
@@ -362,34 +374,20 @@ def least_delay(t: Types, hw: Hardware) -> int:
     return max(0, -(-last // hw.pace) - 1)
 
 
-def export(t: Types, sees: View) -> str:
-    """The method and its types as numbers, for the verified checker in lean/Observation.lean."""
+def export(t: Types, sees: View, pace: int = 99) -> str:
+    """The method and its types as numbers, for the verified checker in lean/Observation.lean. `pace`
+    stages take one step."""
     g = t.reader.g
     regs = [r for c in t.groups for r in c]
     names = sorted({g.nodes[i][1] for i in t.view if g.nodes[i][0] in ("len", "flag")} | {q for q, _ in sees})
-    ops = {"+": 0, "-": 1, "*": 2, "min": 3, "max": 4, "<": 5, "<=": 6, "==": 7, "&&": 8}
+    ops = {"+": 0, "-": 1, "*": 2, "min": 3, "max": 4, "<": 5, "<=": 6, "==": 7, "&&": 8, "||": 9, ">": 10,
+           ">=": 11, "!=": 12}
     done: dict[int, str] = {}
-
-    def no(e: str) -> str:
-        return f"5 1 0 1 {e}"
-
-    def bit(i: int, o: str, k: int) -> str:
-        """The comparison of a length, or of a choice between lengths, with a constant."""
-        n = g.nodes[i]
-        if n[0] == "select":
-            return f"6 {exp(n[1])} {bit(n[2], o, k)} {bit(n[3], o, k)}"
-
-        def least(j):
-            return f"3 {names.index(n[1])} {j}" if j > 0 else "0 1"
-        return {">=": lambda: least(k), ">": lambda: least(k + 1), "<": lambda: no(least(k)),
-                "<=": lambda: no(least(k + 1)), "==": lambda: f"5 8 {least(k)} {no(least(k + 1))}",
-                "!=": lambda: no(f"5 8 {least(k)} {no(least(k + 1))}")}[o]()
 
     def exp(i: int) -> str:
         if i in done:
             return done[i]
         n = g.nodes[i]
-        a = n[1:] if n[0] not in ("const", "reg", "flag", "len", "draw") else ()
         k = g.value(n[2]) if n[0] in COMPARE else None
         if n[0] == "const":
             e = f"0 {int(n[1])}"
@@ -398,23 +396,19 @@ def export(t: Types, sees: View) -> str:
         elif n[0] == "len":
             e = f"2 {names.index(n[1])}"
         elif n[0] == "flag":
-            e = f"3 {names.index(n[1])} 1"
+            e = f"3 {names.index(n[1])}"
         elif n[0] == "reg":
             e = f"4 {regs.index(n[1])}"
         elif n[0] == "num":
-            e = exp(a[0])
+            e = exp(n[1])
         elif n[0] == "not":
-            e = no(exp(a[0]))
+            e = f"7 {exp(n[1])}"
         elif n[0] == "select":
-            e = f"6 {exp(a[0])} {exp(a[1])} {exp(a[2])}"
+            e = f"6 {exp(n[1])} {exp(n[2])} {exp(n[3])}"
         elif isinstance(k, int) and _choice(g, n[1]):
-            e = bit(n[1], n[0], k)
-        elif n[0] == "||":
-            e = no(f"5 8 {no(exp(a[0]))} {no(exp(a[1]))}")
-        elif n[0] in (">", ">=", "!="):
-            e = no(f"5 {ops[{'>': '<=', '>=': '<', '!=': '=='}[n[0]]]} {exp(a[0])} {exp(a[1])}")
+            e = f"8 {ops[n[0]]} {exp(n[1])} {int(k)}"
         else:
-            e = f"5 {ops[n[0]]} {exp(a[0])} {exp(a[1])}"
+            e = f"5 {ops[n[0]]} {exp(n[1])} {exp(n[2])}"
         done[i] = e
         if len(e) > 10**6:
             raise Unsupported("the method is too large to write as one expression per register")
@@ -422,8 +416,9 @@ def export(t: Types, sees: View) -> str:
 
     def entries(w: View) -> str:
         return " ".join([str(len(w)), *(f"{names.index(q)} {l} {a}" for (q, l), a in sorted(w.items()))])
-    nxt = {r: t.reader.env[r] for r in regs}
-    out = [str(len(regs)), *(f"{exp(nxt[r])}\n{entries(t.written[r])}" for r in regs), str(len(t.sends)),
+    memory = max((s for i, s in t.ready.items() if g.nodes[i][0] == "len"), default=1)
+    out = [f"{pace} {memory} {len(regs)}",
+           *(f"{t.home[r]} {exp(t.reader.env[r])}\n{entries(t.written[r])}" for r in regs), str(len(t.sends)),
            *(f"{d} {exp(i)}" for i, d in t.sends), entries(sees)]
     return "\n".join(out) + "\n"
 

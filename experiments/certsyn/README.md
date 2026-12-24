@@ -183,6 +183,15 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 | a scheduler written for a deadline, 8 switches | at most 1 packet of flow 0 in 100,000 is lost, or leaves the shared link more than 36 steps after it came, if the link keeps 6 packets. With room for 25 packets it is 20 steps, and with room for 40 it is 17. The earlier programs need 59 or more with room for 6. No scheduler that sends each flow in order and drops nothing by choice can keep a deadline below 13 steps, and no scheduler of any kind one below 11 |
 | certificates checked by a program that Lean has verified | 22 proofs, for chains of up to 416,185 states |
 
+**Types and lower bounds for networks** ([design note](../../docs/notes/certsyn-types.md)).
+
+| study | result |
+|---|---|
+| types of the pipeline programs | the checker finds the stages, reads and delays of all sixteen, and a checker that Lean has verified accepts them. The 8-stage crossbar rule is rejected if it claims to act in time on 4 stages per step |
+| hole types for the crossbar, at most 3% loss | one lower bound of 3.038% rejects nine of twelve types without a search |
+| buffers of four networks with two or three links | the least room that any independent programs without a period need at each link, 3 to 5 packets, is proved to be enough for a finished program. Flow 0 then loses at most 1 packet in 100,000 in the whole network |
+| eight crossbars on two shared links, at most 3.2% loss | programs that see every length and act one step late are not ruled out for one crossbar (they lose at least 3.038%), and are rejected in the network (3.228%). A program in time is proved to lose at most 2.967% |
+
 ## How it works
 
 1. **Front end.** `buffyc-mc --target jani` compiles the program (holes passed as `-D NAME=v`);
@@ -287,6 +296,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/path_study.py         # links in a row (--simulate 60 for new simulations)
 .venv/bin/python experiments/certsyn/delay_study.py        # how long packets wait on these paths
 .venv/bin/python experiments/certsyn/deadline_study.py     # write a scheduler for a deadline (--drops: may drop packets)
+.venv/bin/python experiments/certsyn/types_study.py        # types of finished programs and of holes
+.venv/bin/python experiments/certsyn/floors_study.py       # lower bounds for networks (--simulate 150 for more simulations)
 .venv/bin/python experiments/certsyn/large_queues.py       # template proofs on large queues
 .venv/bin/python experiments/certsyn/ablation.py           # the guided search against a random one
 .venv/bin/python experiments/certsyn/exact_study.py        # the checker verified in Lean (needs Lean 4)
@@ -304,6 +315,10 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python tests/test_delay.py                       # waiting times
 .venv/bin/python tests/test_deadline.py                    # schedulers for a deadline (needs a C compiler)
 .venv/bin/python tests/test_exact.py                       # the checker verified in Lean (needs Lean 4)
+.venv/bin/python tests/test_views.py                       # types and their Lean checker
+.venv/bin/python tests/test_floors.py                      # lower bounds for networks
+(cd lean && lean -o /tmp/Observation.olean Observation.lean && LEAN_PATH=/tmp lean Network.lean)
+                                       # the proofs for types and networks (needs Lean 4, seconds)
 .venv/bin/python experiments/certsyn/figures.py            # figures for the template note
 ```
 
@@ -345,6 +360,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 - `models/edge.buffy`: the two-flow scheduler of an edge switch whose flow 0 goes to a shared link,
   with a gap for its condition. `models/edge_pace.buffy` adds a register and can hold flow 0 back.
   `models/edge_network.buffy` is a whole network of two such switches, small enough to list.
+- `models/peek_sketch.buffy`: a small scheduler sketch that looks at the queues itself, for `types_study.py`.
+- `xbar_network.toml`: eight crossbars on two shared links, for `floors_study.py`.
 - `models/xbar_heavy.buffy`: the crossbar with the fixed condition `mineq < 1`, for template proofs.
 
 ## Limits of the prototype
@@ -353,7 +370,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
   here. Three special forms are checked without a list of states: the crossbar with conditions on
   empty queues (`factored.py`), shared buffers with many ports (`ports.py`), and a link shared by
   independent switches, or several in a row (`compose.py`). Parametric capacities are not built, and
-  neither are networks with feedback. For several links in a row there are no lower bounds.
+  neither are networks with feedback. The lower bounds for networks (`floors.py`) look at one step,
+  so they say nothing about links that can keep all that one step brings.
 - The search for a deadline covers switches that share one link. For several links in a row, waiting
   times are proved for finished programs only.
 - The Lean checker covers certificates over listed states. The three special forms are checked in

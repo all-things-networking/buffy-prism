@@ -11,7 +11,11 @@ A view says how old the newest observation is that a value may depend on, for ev
   reject      no program whose type is below a floor keeps a loss limit under it
   on_time     a decision that is ready after stage k can be carried out d steps late if k ≤ (d + 1) p
 
-Trusted: Lean, and that `run` describes the switch and `look` its observations.
+  File        a program that certsyn writes down. `depends` and `in_time` say what the check of a file proves
+
+Trusted: Lean, that `run` describes the switch and `look` its observations, and that `Done` describes the
+pipeline. For a file also its parser at the end, and `export` in views.py, which writes it. The limits on memory
+ports, on registers per stage and on chained operations are not checked here.
 -/
 
 namespace Certsyn.Observation
@@ -704,30 +708,41 @@ inductive Fetch : Exp → Prop
   | len q : Fetch (.len q)
   | pick {c a b} : Fetch a → Fetch b → Fetch (.sel c a b)
 
-/-- When a value is ready. The length memory is in stage `m`, and register `r` in stage `ρ r`. `free` are the
-operations that cost nothing, such as negating a bit. -/
-inductive Ready (m : Nat) (ρ : Nat → Nat) (free : (Int → Int → Int) → Prop) : Exp → Nat → Prop
-  | const v : Ready m ρ free (.const v) 0
-  | coin i : Ready m ρ free (.coin i) 0
-  | flag q : Ready m ρ free (.atLeast q 1) 0
-  | len q : Ready m ρ free (.len q) m
-  | pick {c a b i} : Fetch a → Fetch b → Ready m ρ free c i → i < m → Ready m ρ free a m → Ready m ρ free b m →
-      Ready m ρ free (.sel c a b) m
-  | atLeast q k : Ready m ρ free (.atLeast q k) (m + 1)
-  | reg r : Ready m ρ free (.reg r) (ρ r)
-  | wire {f a v i} : free f → Ready m ρ free a i → Ready m ρ free (.op f a (.const v)) i
-  | op {f a b i} : Ready m ρ free a i → Ready m ρ free b i → Ready m ρ free (.op f a b) (i + 1)
-  | sel {c a b i} : Ready m ρ free c i → Ready m ρ free a i → Ready m ρ free b i →
-      Ready m ρ free (.sel c a b) (i + 1)
-  | wait {e i j} : Ready m ρ free e i → i ≤ j → Ready m ρ free e j
+/-- `Part e t`: whoever computes `t` as it is written also computes `e`. -/
+inductive Part (e : Exp) : Exp → Prop
+  | self : Part e e
+  | left {f a b} : Part e a → Part e (.op f a b)
+  | right {f a b} : Part e b → Part e (.op f a b)
+  | which {c a b} : Part e c → Part e (.sel c a b)
+  | yes {c a b} : Part e a → Part e (.sel c a b)
+  | no {c a b} : Part e b → Part e (.sel c a b)
 
-/-- What the stage `s` of a register can write: it uses values that were ready before, the old values of the
-registers in the same stage, and a chain of operations between them. -/
-inductive Update (m : Nat) (ρ : Nat → Nat) (free : (Int → Int → Int) → Prop) (s : Nat) : Exp → Prop
-  | before {e i} : Ready m ρ free e i → i < s → Update m ρ free s e
-  | old r : ρ r = s → Update m ρ free s (.reg r)
-  | op {f a b} : Update m ρ free s a → Update m ρ free s b → Update m ρ free s (.op f a b)
-  | sel {c a b} : Update m ρ free s c → Update m ρ free s a → Update m ρ free s b → Update m ρ free s (.sel c a b)
+/-- When a value is ready. The length memory is in stage `m`, and register `r` in stage `ρ r`, which writes `u r`.
+`free` are the operations that need no stage of their own.
+
+`Ready false e k`: `e` is ready after stage `k`. `Ready true e s`: the stage `s` of a register can compute `e`. It
+uses values that were ready before, the old values of the registers in the same stage, and a chain of
+operations between them. What it computes on the way to a register's new value is ready after the stage. -/
+inductive Ready (m : Nat) (ρ : Nat → Nat) (free : (Int → Int → Int) → Prop) (u : Nat → Exp) : Bool → Exp → Nat → Prop
+  | const v : Ready m ρ free u false (.const v) 0
+  | coin i : Ready m ρ free u false (.coin i) 0
+  | flag q : Ready m ρ free u false (.atLeast q 1) 0
+  | len q : Ready m ρ free u false (.len q) m
+  | pick {c a b i} : Fetch a → Fetch b → Ready m ρ free u false c i → i < m → Ready m ρ free u false a m →
+      Ready m ρ free u false b m → Ready m ρ free u false (.sel c a b) m
+  | atLeast q k : Ready m ρ free u false (.atLeast q k) (m + 1)
+  | reg r : Ready m ρ free u false (.reg r) (ρ r)
+  | wire {f a v i} : free f → Ready m ρ free u false a i → Ready m ρ free u false (.op f a (.const v)) i
+  | op {f a b i} : Ready m ρ free u false a i → Ready m ρ free u false b i → Ready m ρ free u false (.op f a b) (i + 1)
+  | sel {c a b i} : Ready m ρ free u false c i → Ready m ρ free u false a i → Ready m ρ free u false b i →
+      Ready m ρ free u false (.sel c a b) (i + 1)
+  | wait {e i j} : Ready m ρ free u false e i → i ≤ j → Ready m ρ free u false e j
+  | inside {e r} : Part e (u r) → Ready m ρ free u true e (ρ r) → Ready m ρ free u false e (ρ r)
+  | before {e i s} : Ready m ρ free u false e i → i < s → Ready m ρ free u true e s
+  | old r : Ready m ρ free u true (.reg r) (ρ r)
+  | opIn {f a b s} : Ready m ρ free u true a s → Ready m ρ free u true b s → Ready m ρ free u true (.op f a b) s
+  | selIn {c a b s} : Ready m ρ free u true c s → Ready m ρ free u true a s → Ready m ρ free u true b s →
+      Ready m ρ free u true (.sel c a b) s
 
 /- The machine. `Done e t T`: it can have the value of `e` in pass `t` by the end of slot `T`. An operation uses
 values from earlier slots only. A register is read and written in its own stage, and a pass reads what the
@@ -750,6 +765,7 @@ inductive Done (m : Nat) (ρ : Nat → Nat) (free : (Int → Int → Int) → Pr
   | sel {c a b t T} : Done m ρ free p u c t T → Done m ρ free p u a t T → Done m ρ free p u b t T →
       Done m ρ free p u (.sel c a b) t (T + 1)
   | keep {e t T T'} : Done m ρ free p u e t T → T ≤ T' → Done m ρ free p u e t T'
+  | inside {e r t} : Part e (u r) → Wrote m ρ free p u e t (t * p + ρ r) → Done m ρ free p u e t (t * p + ρ r)
 /-- What the stage of a register can compute during slot `T` of pass `t`. -/
 inductive Wrote (m : Nat) (ρ : Nat → Nat) (free : (Int → Int → Int) → Prop) (p : Nat) (u : Nat → Exp) :
     Exp → Nat → Nat → Prop
@@ -763,32 +779,34 @@ end
 section
 variable {m : Nat} {ρ : Nat → Nat} {free : (Int → Int → Int) → Prop} {p : Nat} {u : Nat → Exp}
 
-theorem done_of_ready {t : Nat} (regs : ∀ r, Done m ρ free p u (.reg r) t (t * p + ρ r)) {e k}
-    (h : Ready m ρ free e k) : Done m ρ free p u e t (t * p + k) := by
+theorem done_of_ready {t : Nat} (regs : ∀ r, Done m ρ free p u (.reg r) t (t * p + ρ r)) {b e k}
+    (h : Ready m ρ free u b e k) :
+    (b = false → Done m ρ free p u e t (t * p + k)) ∧ (b = true → Wrote m ρ free p u e t (t * p + k)) := by
+  have out {e k} (d : Done m ρ free p u e t (t * p + k)) : (false = false → Done m ρ free p u e t (t * p + k)) ∧
+      (false = true → Wrote m ρ free p u e t (t * p + k)) := ⟨fun _ => d, fun h => by cases h⟩
+  have ins {e k} (d : Wrote m ρ free p u e t (t * p + k)) : (true = false → Done m ρ free p u e t (t * p + k)) ∧
+      (true = true → Wrote m ρ free p u e t (t * p + k)) := ⟨fun h => (by cases h), fun _ => d⟩
   induction h with
-  | const v => exact .const v t
-  | coin i => exact .coin i t
-  | flag q => exact .flag q t
-  | len q => exact .len q t
-  | pick f g _ l _ _ hc ha hb => exact .pick f g hc (by omega) ha hb
-  | atLeast q k => exact .atLeast (.len q t)
-  | reg r => exact regs r
-  | wire f _ ih => exact .wire f ih
-  | op _ _ ha hb => exact .op ha hb
-  | sel _ _ _ hc ha hb => exact .sel hc ha hb
-  | wait _ l ih => exact .keep ih (by omega)
-
-theorem wrote_of_update {t s : Nat} (regs : ∀ r, Done m ρ free p u (.reg r) t (t * p + ρ r)) {e}
-    (h : Update m ρ free s e) : Wrote m ρ free p u e t (t * p + s) := by
-  induction h with
-  | before r l => exact .before (done_of_ready regs r) (by omega)
-  | old r e => subst e; exact .old (regs r)
-  | op _ _ ha hb => exact .op ha hb
-  | sel _ _ _ hc ha hb => exact .sel hc ha hb
+  | const v => exact out (.const v t)
+  | coin i => exact out (.coin i t)
+  | flag q => exact out (.flag q t)
+  | len q => exact out (.len q t)
+  | pick f g _ l _ _ hc ha hb => exact out (.pick f g (hc.1 rfl) (by omega) (ha.1 rfl) (hb.1 rfl))
+  | atLeast q k => exact out (.atLeast (.len q t))
+  | reg r => exact out (regs r)
+  | wire f _ ih => exact out (.wire f (ih.1 rfl))
+  | op _ _ ha hb => exact out (.op (ha.1 rfl) (hb.1 rfl))
+  | sel _ _ _ hc ha hb => exact out (.sel (hc.1 rfl) (ha.1 rfl) (hb.1 rfl))
+  | wait _ l ih => exact out (.keep (ih.1 rfl) (by omega))
+  | inside q _ ih => exact out (.inside q (ih.2 rfl))
+  | before _ l ih => exact ins (.before (ih.1 rfl) (by omega))
+  | old r => exact ins (.old (regs r))
+  | opIn _ _ ha hb => exact ins (.op (ha.2 rfl) (hb.2 rfl))
+  | selIn _ _ _ hc ha hb => exact ins (.sel (hc.2 rfl) (ha.2 rfl) (hb.2 rfl))
 
 /-- **On time.** If every register can be updated in its stage, a decision that is ready after stage `k` is
 there, in every pass `t`, when the sends of step `t + d` are made, provided `k ≤ (d + 1) * p`. -/
-theorem on_time (hp : 0 < p) (up : ∀ r, Update m ρ free (ρ r) (u r)) {e k d} (h : Ready m ρ free e k)
+theorem on_time (hp : 0 < p) (up : ∀ r, Ready m ρ free u true (u r) (ρ r)) {e k d} (h : Ready m ρ free u false e k)
     (hk : k ≤ (d + 1) * p) (t : Nat) : Done m ρ free p u e t ((t + d + 1) * p) := by
   have regs : ∀ t r, Done m ρ free p u (.reg r) t (t * p + ρ r) := by
     intro t
@@ -796,54 +814,30 @@ theorem on_time (hp : 0 < p) (up : ∀ r, Update m ρ free (ρ r) (u r)) {e k d}
     | zero => exact fun r => .first r
     | succ t ih =>
       intro r
-      refine .reg (wrote_of_update ih (up r)) ?_ rfl
+      refine .reg ((done_of_ready ih (up r)).2 rfl) ?_ rfl
       have : (t + 1) * p = t * p + p := by simp [Nat.add_mul]
       omega
-  refine .keep (done_of_ready (regs t) h) ?_
+  refine .keep ((done_of_ready (regs t) h).1 rfl) ?_
   have : (t + d + 1) * p = t * p + (d + 1) * p := by simp [Nat.add_mul, Nat.add_assoc]
   omega
 end
 
 /-! ### A checker for programs that certsyn writes down
 
-The file holds the register updates, the view of each register, the decisions with their delays, and the
-declared view of the sends. `File.ok` is the check, and `File.sound` says what it proves. -/
+`Syn` is an expression as it stands in the file. Its cost in stages is that of `plain`. For the views,
+`seen` replaces the comparison of a length with a constant by the bits that it shows. -/
 
-structure File where
-  upd : Array Exp
-  views : Array View
-  sends : List (Nat × Exp)
-  sees : View
-
-namespace File
-
-def update (d : File) (r : Nat) : Exp := d.upd.getD r (.const 0)
-def written (d : File) (r : Nat) : View := d.views.getD r []
-
-def ok (d : File) : Bool :=
-  (List.range d.upd.size).all (fun r => leb (infer d.written [] (d.update r)) (d.written r)) &&
-    d.sends.all fun s => leb (later s.1 (infer d.written [] s.2)) d.sees
-
-theorem sound (d : File) (h : d.ok = true) :
-    (∀ r, Typed d.written [] (d.update r) (d.written r)) ∧
-      ∀ s ∈ d.sends, ∃ v, Typed d.written [] s.2 v ∧ Le (later s.1 v) d.sees := by
-  simp only [ok, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
-  refine ⟨fun r => typed_iff.mpr ?_, fun s hs => ⟨_, typed_iff.mpr (Le.refl _), leb_sound (h.2 s hs)⟩⟩
-  by_cases c : r < d.upd.size
-  · exact leb_sound (h.1 r c)
-  · have : d.update r = .const 0 := by simp [update, Array.getD, c]
-    rw [this]
-    exact nil_le _
-
-/-- With the program's registers, coins and history: a decision depends only on what the declared view
-allows at the moment when it is carried out. -/
-theorem depends (d : File) (h : d.ok = true) (init : Regs) (C) : ∀ s ∈ d.sends,
-    Respects s.1 d.sees (Prog.value ⟨init, d.update⟩ C s.2) := by
-  intro s hs
-  obtain ⟨v, t, l⟩ := (d.sound h).2 s hs
-  exact respects ⟨init, d.update⟩ C (d.sound h).1 t l
-
-end File
+inductive Syn where
+  | const (v : Int)
+  | coin (i : Nat)
+  | len (q : Nat)
+  | flag (q : Nat)
+  | reg (r : Nat)
+  | not (a : Syn)
+  | op (o : Nat) (a b : Syn)
+  | sel (c a b : Syn)
+  | cmp (o : Nat) (a : Syn) (k : Int)
+deriving DecidableEq
 
 /-- The operations, by number. Conditions are 0 or 1. -/
 def operation : Nat → Int → Int → Int
@@ -855,7 +849,297 @@ def operation : Nat → Int → Int → Int
   | 5, a, b => if a < b then 1 else 0
   | 6, a, b => if a ≤ b then 1 else 0
   | 7, a, b => if a = b then 1 else 0
-  | _, a, b => if a ≠ 0 ∧ b ≠ 0 then 1 else 0
+  | 8, a, b => if a ≠ 0 ∧ b ≠ 0 then 1 else 0
+  | 9, a, b => if a ≠ 0 ∨ b ≠ 0 then 1 else 0
+  | 10, a, b => if a > b then 1 else 0
+  | 11, a, b => if a ≥ b then 1 else 0
+  | 12, a, b => if a ≠ b then 1 else 0
+  | _, _, _ => 0
+
+/-- `1 - a`: the opposite of a condition. It needs no stage of its own. -/
+def opposite (a b : Int) : Int := b - a
+def no (e : Exp) : Exp := .op opposite e (.const 1)
+
+def Syn.plain : Syn → Exp
+  | .const v => .const v
+  | .coin i => .coin i
+  | .len q => .len q
+  | .flag q => .atLeast q 1
+  | .reg r => .reg r
+  | .not a => no a.plain
+  | .op o a b => .op (operation o) a.plain b.plain
+  | .sel c a b => .sel c.plain a.plain b.plain
+  | .cmp o a k => .op (operation o) a.plain (.const k)
+
+/-- At least `j` packets, for any integer. -/
+def least (q : Nat) (j : Int) : Exp := if j ≤ 0 then .const 1 else .atLeast q j.toNat
+
+/-- The comparison of the length of `q` with `k`, from bits. -/
+def bit (o q : Nat) (k : Int) : Exp :=
+  match o with
+  | 5 => no (least q k)
+  | 6 => no (least q (k + 1))
+  | 7 => .op (operation 8) (least q k) (no (least q (k + 1)))
+  | 10 => least q (k + 1)
+  | 11 => least q k
+  | 12 => no (.op (operation 8) (least q k) (no (least q (k + 1))))
+  | o => .op (operation o) (.len q) (.const k)
+
+/-- The same for a choice between lengths. -/
+def bits (o : Nat) (k : Int) : Exp → Exp
+  | .len q => bit o q k
+  | .sel c a b => .sel c (bits o k a) (bits o k b)
+  | e => .op (operation o) e (.const k)
+
+def Syn.seen : Syn → Exp
+  | .const v => .const v
+  | .coin i => .coin i
+  | .len q => .len q
+  | .flag q => .atLeast q 1
+  | .reg r => .reg r
+  | .not a => no a.seen
+  | .op o a b => .op (operation o) a.seen b.seen
+  | .sel c a b => .sel c.seen a.seen b.seen
+  | .cmp o a k => bits o k a.seen
+
+theorem eval_least (y s c a q) (j : Int) : eval y s c a (least q j) = if j ≤ (y q : Int) then 1 else 0 := by
+  unfold least
+  split
+  · have : j ≤ (y q : Int) := by omega
+    simp [eval, this]
+  · obtain ⟨n, hn⟩ : ∃ n : Nat, j = (n : Int) + 1 := ⟨(j - 1).toNat, by omega⟩
+    subst hn
+    have : ((n : Int) + 1).toNat = n + 1 := by omega
+    simp only [eval, this, look]
+    split <;> split <;> omega
+
+theorem eval_bit (y s c a o q k) :
+    eval y s c a (bit o q k) = operation o (eval y s c a (.len q)) k := by
+  unfold bit
+  split <;> simp only [no, eval, eval_least, opposite, operation, look] <;> repeat' split
+  all_goals first | rfl | omega
+
+theorem eval_bits (y s c a o k) : ∀ e, eval y s c a (bits o k e) = operation o (eval y s c a e) k
+  | .len q => eval_bit y s c a o q k
+  | .sel b e₁ e₂ => by
+    simp only [bits, eval, eval_bits y s c a o k e₁, eval_bits y s c a o k e₂]
+    split <;> rfl
+  | .const _ | .coin _ | .atLeast _ _ | .reg _ | .gap | .op _ _ _ => rfl
+
+theorem Syn.same (y s c a) : ∀ e : Syn, eval y s c a e.seen = eval y s c a e.plain
+  | .const _ | .coin _ | .len _ | .flag _ | .reg _ => rfl
+  | .not e => by simp only [seen, plain, no, eval, same y s c a e]
+  | .op _ e₁ e₂ => by simp only [seen, plain, eval, same y s c a e₁, same y s c a e₂]
+  | .sel b e₁ e₂ => by simp only [seen, plain, eval, same y s c a b, same y s c a e₁, same y s c a e₂]
+  | .cmp o e k => by simp only [seen, plain, eval_bits, eval, same y s c a e]
+
+def Syn.fetch : Syn → Bool
+  | .len _ => true
+  | .sel _ a b => a.fetch && b.fetch
+  | _ => false
+
+theorem Syn.fetch_sound : ∀ {e : Syn}, e.fetch = true → Fetch e.plain
+  | .len q, _ => .len q
+  | .sel _ a b, h => by
+    simp only [fetch, Bool.and_eq_true] at h
+    exact .pick (fetch_sound h.1) (fetch_sound h.2)
+
+/-- Whether `t` computes `e` on the way. -/
+def Syn.part (e : Syn) : Syn → Bool
+  | t@(.not a) => e == t || e.part a
+  | t@(.op _ a b) => e == t || e.part a || e.part b
+  | t@(.sel c a b) => e == t || e.part c || e.part a || e.part b
+  | t@(.cmp _ a _) => e == t || e.part a
+  | t => e == t
+
+theorem Syn.part_sound {e : Syn} : ∀ {t : Syn}, e.part t = true → Part e.plain t.plain
+  | .const _, h | .coin _, h | .len _, h | .flag _, h | .reg _, h => by
+    simp only [part, beq_iff_eq] at h; subst h; exact .self
+  | .not a, h => by
+    simp only [part, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with h | h
+    · subst h; exact .self
+    · exact .left (part_sound h)
+  | .op _ a b, h => by
+    simp only [part, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with (h | h) | h
+    · subst h; exact .self
+    · exact .left (part_sound h)
+    · exact .right (part_sound h)
+  | .sel c a b, h => by
+    simp only [part, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with ((h | h) | h) | h
+    · subst h; exact .self
+    · exact .which (part_sound h)
+    · exact .yes (part_sound h)
+    · exact .no (part_sound h)
+  | .cmp _ a _, h => by
+    simp only [part, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with h | h
+    · subst h; exact .self
+    · exact .left (part_sound h)
+
+/-- What certsyn claims: every register's update, stage and view, the decisions with their delays, and the view
+of the sends. `pace` stages take one step, and the lengths are read in stage `memory`. -/
+structure File where
+  pace : Nat
+  memory : Nat
+  upd : Array Syn
+  stages : List Nat
+  views : Array View
+  sends : List (Nat × Syn)
+  sees : View
+
+namespace File
+
+def update (d : File) (r : Nat) : Syn := d.upd.getD r (.const 0)
+def stage (d : File) (r : Nat) : Nat := d.stages.getD r 1
+def written (d : File) (r : Nat) : View := d.views.getD r []
+
+abbrev Rdy (d : File) (b : Bool) (e : Syn) (k : Nat) : Prop :=
+  Ready d.memory d.stage (· = opposite) (fun r => (d.update r).plain) b e.plain k
+
+/-- The first stage after which `e` is ready, and the registers' stages that can compute it, from those
+found for its parts. -/
+def close (d : File) (e : Syn) (k : Nat) (inner : List Nat) : Nat × List Nat :=
+  let k' := (List.range d.upd.size).foldl
+    (fun k r => if d.stage r < k ∧ inner.contains (d.stage r) = true ∧ e.part (d.update r) = true then d.stage r else k) k
+  (k', d.stages.filter fun s => decide (k' < s) || inner.contains s)
+
+def plan (d : File) : Syn → Nat × List Nat
+  | .const v => close d (.const v) 0 []
+  | .coin i => close d (.coin i) 0 []
+  | .flag q => close d (.flag q) 0 []
+  | .len q => close d (.len q) d.memory []
+  | .reg r => close d (.reg r) (d.stage r) [d.stage r]
+  | .not a => close d (.not a) (plan d a).1 ((plan d a).2.filter (0 < ·))
+  | .cmp o a k => close d (.cmp o a k) ((plan d a).1 + 1) ((plan d a).2.filter (0 < ·))
+  | .op o a b =>
+    let x := plan d a
+    let y := plan d b
+    close d (.op o a b) (max x.1 y.1 + 1) (x.2.filter y.2.contains)
+  | .sel c a b =>
+    let z := plan d c
+    let x := plan d a
+    let y := plan d b
+    close d (.sel c a b)
+      (if a.fetch = true ∧ b.fetch = true ∧ z.1 < d.memory ∧ x.1 ≤ d.memory ∧ y.1 ≤ d.memory then d.memory
+        else max z.1 (max x.1 y.1) + 1)
+      ((z.2.filter x.2.contains).filter y.2.contains)
+
+theorem close_sound (d : File) {e : Syn} {k : Nat} {inner : List Nat} (h : d.Rdy false e k)
+    (i : ∀ s ∈ inner, d.Rdy true e s) :
+    d.Rdy false e (d.close e k inner).1 ∧ ∀ s ∈ (d.close e k inner).2, d.Rdy true e s := by
+  have key : ∀ (l : List Nat) (k : Nat), d.Rdy false e k → d.Rdy false e (l.foldl (fun k r =>
+      if d.stage r < k ∧ inner.contains (d.stage r) = true ∧ e.part (d.update r) = true then d.stage r else k) k) := by
+    intro l
+    induction l with
+    | nil => exact fun _ h => h
+    | cons r l ih =>
+      intro k h
+      refine ih _ ?_
+      dsimp only
+      split
+      · rename_i c
+        exact .inside (Syn.part_sound c.2.2) (i _ (by simpa using c.2.1))
+      · exact h
+  refine ⟨key _ _ h, fun s hs => ?_⟩
+  simp only [close, List.mem_filter, Bool.or_eq_true, decide_eq_true_eq] at hs
+  rcases hs.2 with c | c
+  · exact .before (key _ _ h) c
+  · exact i s (by simpa using c)
+
+theorem plan_sound (d : File) : ∀ e : Syn, d.Rdy false e (d.plan e).1 ∧ ∀ s ∈ (d.plan e).2, d.Rdy true e s
+  | .const v => d.close_sound (.const v) (by simp)
+  | .coin i => d.close_sound (.coin i) (by simp)
+  | .flag q => d.close_sound (.flag q) (by simp)
+  | .len q => d.close_sound (.len q) (by simp)
+  | .reg r => d.close_sound (.reg r) (by simp only [List.mem_singleton]; rintro s rfl; exact .old r)
+  | .not a => by
+    have h := plan_sound d a
+    refine d.close_sound (.wire rfl h.1) fun s hs => ?_
+    have hs := List.mem_filter.mp hs
+    exact .opIn (h.2 s hs.1) (.before (.const 1) (by simpa using hs.2))
+  | .cmp o a k => by
+    have h := plan_sound d a
+    refine d.close_sound (.op h.1 (.wait (.const k) (Nat.zero_le _))) fun s hs => ?_
+    have hs := List.mem_filter.mp hs
+    exact .opIn (h.2 s hs.1) (.before (.const k) (by simpa using hs.2))
+  | .op o a b => by
+    have h := plan_sound d a
+    have g := plan_sound d b
+    refine d.close_sound (.op (.wait h.1 (Nat.le_max_left _ _)) (.wait g.1 (Nat.le_max_right _ _))) fun s hs => ?_
+    have hs := List.mem_filter.mp hs
+    exact .opIn (h.2 s hs.1) (g.2 s (by simpa using hs.2))
+  | .sel c a b => by
+    have f := plan_sound d c
+    have h := plan_sound d a
+    have g := plan_sound d b
+    refine d.close_sound ?_ fun s hs => ?_
+    · split
+      · rename_i q
+        exact .pick (Syn.fetch_sound q.1) (Syn.fetch_sound q.2.1) f.1 q.2.2.1 (.wait h.1 q.2.2.2.1) (.wait g.1 q.2.2.2.2)
+      · exact .sel (.wait f.1 (by omega)) (.wait h.1 (by omega)) (.wait g.1 (by omega))
+    · have hs := List.mem_filter.mp hs
+      have hs' := List.mem_filter.mp hs.1
+      exact .selIn (f.2 s hs'.1) (h.2 s (by simpa using hs'.2)) (g.2 s (by simpa using hs.2))
+
+/-- The check of the views. -/
+def fresh (d : File) : Bool :=
+  (List.range d.upd.size).all (fun r => leb (infer d.written [] (d.update r).seen) (d.written r)) &&
+    d.sends.all fun s => leb (later s.1 (infer d.written [] s.2.seen)) d.sees
+
+/-- The check of the stages. Nothing is read in stage 0. -/
+def prompt (d : File) : Bool :=
+  decide (0 < d.pace ∧ 0 < d.memory ∧ d.stages.length = d.upd.size) &&
+    ((List.range d.upd.size).all (fun r => decide (0 < d.stage r) && (d.plan (d.update r)).2.contains (d.stage r)) &&
+      d.sends.all fun s => decide ((d.plan s.2).1 ≤ (s.1 + 1) * d.pace))
+
+/-- The program in the file. -/
+def prog (d : File) (init : Regs) : Prog := ⟨init, fun r => (d.update r).plain⟩
+
+theorem same_regs (d : File) (init C) : ∀ h : Hist,
+    Prog.regs ⟨init, fun r => (d.update r).seen⟩ C h = (d.prog init).regs C h
+  | [] => rfl
+  | y :: h => by funext r; simp only [Prog.regs, same_regs d init C h, Syn.same, prog]
+
+/-- **What the check of the views proves.** With any initial registers, coins and history, a decision depends
+only on what the declared view allows at the moment when it is carried out. -/
+theorem depends (d : File) (h : d.fresh = true) (init : Regs) (C) : ∀ s ∈ d.sends,
+    Respects s.1 d.sees ((d.prog init).value C s.2.plain) := by
+  intro s hs
+  simp only [fresh, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
+  have wt : ∀ r, Typed d.written [] (d.update r).seen (d.written r) := by
+    intro r
+    refine typed_iff.mpr ?_
+    by_cases c : r < d.upd.size
+    · exact leb_sound (h.1 r c)
+    · have : d.update r = .const 0 := by simp [update, Array.getD, c]
+      rw [this]
+      exact nil_le _
+  have e : (d.prog init).value C s.2.plain = Prog.value ⟨init, fun r => (d.update r).seen⟩ C s.2.seen := by
+    funext k
+    cases k with
+    | nil => rfl
+    | cons y k => simp only [Prog.value, same_regs, Syn.same]
+  rw [e]
+  exact respects ⟨init, _⟩ C wt (typed_iff.mpr (Le.refl _)) (leb_sound (h.2 s hs))
+
+/-- **What the check of the stages proves.** In every pass `t`, a decision with the delay `s.1` is there when the
+sends of step `t + s.1` are made. -/
+theorem in_time (d : File) (h : d.prompt = true) : ∀ s ∈ d.sends, ∀ t,
+    Done d.memory d.stage (· = opposite) d.pace (fun r => (d.update r).plain) s.2.plain t ((t + s.1 + 1) * d.pace) := by
+  intro s hs t
+  simp only [prompt, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
+  refine on_time h.1.1 (fun r => ?_) (d.plan_sound s.2).1 (h.2.2 s hs) t
+  by_cases c : r < d.upd.size
+  · exact (d.plan_sound _).2 _ (by simpa using (h.2.1 r c).2)
+  · have e : d.update r = .const 0 := by simp [update, Array.getD, c]
+    have k : d.stage r = 1 := by simp [stage, List.getD, List.getElem?_eq_none (by omega : d.stages.length ≤ r)]
+    simp only [e, k]
+    exact .before (.const 0) (by omega)
+
+end File
 
 abbrev Read := StateT (List Int) (Except String)
 
@@ -868,24 +1152,35 @@ def nat : Read Nat := do
   let v ← int
   if v < 0 then throw "a negative number where none is allowed" else pure v.toNat
 
-partial def exp : Read Exp := do
+partial def exp : Read Syn := do
   match ← nat with
   | 0 => pure (.const (← int))
   | 1 => pure (.coin (← nat))
   | 2 => pure (.len (← nat))
-  | 3 => pure (.atLeast (← nat) (← nat))
+  | 3 => pure (.flag (← nat))
   | 4 => pure (.reg (← nat))
-  | 5 => pure (.op (operation (← nat)) (← exp) (← exp))
+  | 5 => pure (.op (← nat) (← exp) (← exp))
   | 6 => pure (.sel (← exp) (← exp) (← exp))
+  | 7 => pure (.not (← exp))
+  | 8 => pure (.cmp (← nat) (← exp) (← int))
   | _ => throw "an unknown expression"
 
 def view : Read View := do
   (List.range (← nat)).mapM fun _ => do pure ⟨← nat, ← nat, ← nat⟩
 
 def file : Read File := do
-  let regs ← (List.range (← nat)).mapM fun _ => do pure ((← exp), (← view))
+  let pace ← nat
+  let memory ← nat
+  let regs ← (List.range (← nat)).mapM fun _ => do pure ((← nat), (← exp), (← view))
   let sends ← (List.range (← nat)).mapM fun _ => do pure ((← nat), (← exp))
-  pure ⟨(regs.map (·.1)).toArray, (regs.map (·.2)).toArray, sends, ← view⟩
+  pure ⟨pace, memory, (regs.map (·.2.1)).toArray, regs.map (·.1), (regs.map (·.2.2)).toArray, sends, ← view⟩
+
+/-- Whole numbers only: a word that is not one is an error. -/
+def numbers (text : String) : Except String (List Int) :=
+  ((text.split Char.isWhitespace).toList.map (·.toString)).filter (· ≠ "") |>.mapM fun w =>
+    match w.toInt? with
+    | some v => pure v
+    | none => throw s!"{w} is not a whole number"
 
 end Certsyn.Observation
 
@@ -893,13 +1188,13 @@ open Certsyn.Observation in
 def main (args : List String) : IO UInt32 := do
   let mut bad : UInt32 := 0
   for path in args do
-    let words := ((← IO.FS.readFile path).split Char.isWhitespace).toList.filterMap fun w => w.toString.toInt?
-    match file.run words with
+    match numbers (← IO.FS.readFile path) >>= file.run with
     | .error e => IO.eprintln s!"{path}: {e}"; return 2
     | .ok (d, rest) =>
       if ¬ rest.isEmpty then IO.eprintln s!"{path}: the file is too long"; return 2
-      IO.println s!"{if d.ok then "accepted" else "REJECTED"} {path}"
-      if ¬ d.ok then bad := 1
+      let why := (if d.fresh then [] else ["views"]) ++ (if d.prompt then [] else ["stages"])
+      IO.println (if why.isEmpty then s!"accepted {path}" else s!"REJECTED {" and ".intercalate why} {path}")
+      if ¬ why.isEmpty then bad := 1
   return bad
 
 #print axioms Certsyn.Observation.reject_program
@@ -907,3 +1202,4 @@ def main (args : List String) : IO UInt32 := do
 #print axioms Certsyn.Observation.floor_of
 #print axioms Certsyn.Observation.on_time
 #print axioms Certsyn.Observation.File.depends
+#print axioms Certsyn.Observation.File.in_time
