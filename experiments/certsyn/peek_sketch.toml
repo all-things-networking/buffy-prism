@@ -1,0 +1,16 @@
+# certsyn specification for models/peek_sketch.buffy, a sketch that looks at the queues itself.
+
+program = "models/peek_sketch.buffy"
+
+[bound]
+fill = { FIRST = "coin == 1" }
+hole = "ANY"
+
+[[cost]]
+name = "loss"
+reward = "all"
+queue = "link_q0"
+per = 0.8
+
+[objective]
+minimise = "loss"

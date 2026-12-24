@@ -1,0 +1,32 @@
+// Two flows share a link that sends one packet per step. The sketch looks at the queues itself: it
+// serves flow 0 at lengths (0, 1) and flow 1 at lengths (2, 1). The gap ??FIRST decides elsewhere.
+// A lower bound for programs that act in time does not hold for late ones here (views.blind).
+
+const ANY = 0;      // used only by the lower bound
+
+link(buffer q0, buffer q1, buffer out) {
+    local int coin;
+    local bool first;
+    coin ~ bernoulli(ANY);
+    if (backlog-p(q0) == 0 && backlog-p(q1) == 1) {
+        first = true;
+    } else if (backlog-p(q0) == 2 && backlog-p(q1) == 1) {
+        first = false;
+    } else {
+        first = ??FIRST;
+    }
+    if (first) {
+        move-p(q0, out, 1);
+    } else {
+        move-p(q1, out, 1);
+    }
+}
+
+network {
+    capacity link.q0 = 2;
+    capacity link.q1 = 2;
+    traffic link.q0 ~ bernoulli(0.4);
+    traffic link.q1 ~ bernoulli(0.4);
+}
+
+reward all: drops-p(link.q0) + drops-p(link.q1);
