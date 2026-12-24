@@ -22,6 +22,11 @@ def exact(groups, rates, to, caps):
             add = np.zeros((len(d), len(rates)), int)
             add[:, l] = d
             P, sent = sp.kron(P, Q, format="csr"), (sent[:, None] + add[None]).reshape(-1, len(rates))
+    return solve(P, sent, rates, to, caps)
+
+
+def solve(P, sent, rates, to, caps):
+    """The same for one chain, which sends sent[s, l] packets to link l in the step that leads to state s."""
     grid = np.indices([c + 1 for c in caps]).reshape(len(caps), -1)
     n, G, E = len(sent), grid.shape[1], P.tocoo()
     rows, cols, values = [], [], []
@@ -38,7 +43,7 @@ def exact(groups, rates, to, caps):
         for e in np.flatnonzero(E.col == target):
             rows.append(E.row[e] * G + np.arange(G)), cols.append(target * G + place)
             values.append(np.full(G, E.data[e]))
-    T = sp.csr_matrix((np.concatenate(values), (np.concatenate(rows), np.concatenate(cols)))).T.tocsr()
+    T = sp.csr_matrix((np.concatenate(values), (np.concatenate(rows), np.concatenate(cols))), (n * G,) * 2).T.tocsr()
     x = np.zeros(n * G)
     x[::G] = 1 / n
     for i in range(20_000):

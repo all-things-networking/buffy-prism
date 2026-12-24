@@ -1,8 +1,9 @@
-# certsyn: types for what a decision sees, and lower bounds for networks
+# certsyn: types for what a decision sees and what a module sends, and lower bounds for networks
 
 This note describes the checker in [`views.py`](../../src/certsyn/views.py), the lower bounds for networks in
-[`floors.py`](../../src/certsyn/floors.py), and their Lean proofs. The typing rules and the theorems are written
-out in the proposal, in `observation-types.md` and `soundness.md` of prob-net-perf.
+[`floors.py`](../../src/certsyn/floors.py), the contracts in [`contracts.py`](../../src/certsyn/contracts.py), and their
+Lean proofs. The typing rules and the theorems are written out in the proposal, in `observation-types.md`,
+`contract-types.md` and `soundness.md` of prob-net-perf.
 
 ## 1. The type of a value
 
@@ -89,7 +90,63 @@ nothing. `problems` lists modules with a common clock and outputs of one module 
 modules. It assumes that the modules are independent, and that each of them sends or loses every packet that it is
 offered. `problems` can only find shared clocks that the table names.
 
-## 4. Results
+## 4. Contracts of modules
+
+[`contracts.py`](../../src/certsyn/contracts.py) gives a module a type for what it sends. The contract is a table with
+a bound on the chance of k or more packets in n steps in a row, for every such window, and the sources of randomness
+that the stream depends on. Long windows are covered by moments.
+
+```python
+from certsyn.contracts import backlog, copies, join, output, program
+from certsyn.model import build
+
+k = build("experiments/certsyn/results/edge_pace.buffy")
+c = program(k.P, k.var("edge_sent"), "edge")               # what one switch sends
+first = copies(c, 8, "first ")                             # eight of them, with sources of their own
+second = join(output(first, 5), copies(c, 8, "second "))   # after a link of 5, eight more join
+backlog(second, 10)[4]                                     # chance that a link of 10 holds 4 or more: 4.3e-08
+```
+
+- `join` adds streams. It uses independence only if the streams have no common source, and a weaker rule otherwise.
+- `output` is the contract of what a link sends, so links in a row need no other rule.
+- `a <= b` checks that a module with contract a can take the place of any module with contract b. All rules are monotone,
+  so a proof made with b then holds without a new check of the network.
+- A program with a period gets the largest table over the steps of its period.
+- `interface` adds the packets sent, lost and waiting at the module. `waits` adds up the waiting times along a path.
+
+The rules are written out in `contract-types.md` of prob-net-perf.
+[`lean/Contracts.lean`](../../lean/Contracts.lean) proves them, except for the moments.
+
+**What the simpler rules cost.** [`contract_study.py`](../../experiments/certsyn/contract_study.py) repeats the networks of
+`path_study.py`. The table compares the contracts with the sharper proofs of `compose.py`, which hold for one given
+program. "Queue" is the size that the last link reaches at most one step in a million. "Wait" is the time that all but
+one packet in a million stay within, at the switch and the links together.
+
+| Network | Scheduler | Queue: contracts, given program, simulated | Wait: contracts, given program, simulated |
+|---|---|---|---|
+| two in a row | with a register | 4, 4, 4 | 63, 60, 60 |
+| two in a row, 32 switches | with a register | 7, 7, 7 | 61, 60, 59 |
+| two first links | with a register | 4, 4, 4 | 63, 60, 60 |
+| three in a row | with a register | 4, 4, 4 | 64, 61, 60 |
+| two in a row | without | 23, 19, 17 | 93, 84, 83 |
+| two in a row, 32 switches | without | 18, 15, 14 | 86, 83, 83 |
+| two first links | without | 20, 15, 12 | 92, 84, 82 |
+| three in a row | without | 20, 15, 13 | 95, 85, 82 |
+
+For chances above one in a million, the bounds from contracts are at most 1.7 times the simulated chances with the
+register, and up to 251 times without it. Each network takes about a second.
+
+**Replacement.** One interface is made from eight schedulers with a register that differ in their thresholds, with a
+little room added. One proof per network then covers every scheduler that has this interface. The last link reaches 5,
+7, 4 and 4 packets at most one step in a million, and waits stay within 70, 65, 70 and 71 steps. Of 24 other
+schedulers, 11 have the interface, among them two that a search had found earlier. The others are refused, for example
+because their packets wait longer.
+
+**Streams that meet again.** Eight crossbars send each of their two outputs over a link of 5 packets per step, and the
+two links feed a link of 8. The two streams have the same sources. The weaker rule proves that the queue reaches 57
+packets at most one step in a million. The rule for independent streams would give 27, which is not proved here.
+
+## 5. Results
 
 `experiments/certsyn/floors_study.py` compares these bounds with proved upper bounds for finished programs
 ([`results/floors.json`](../../experiments/certsyn/results/floors.json)).
@@ -123,7 +180,7 @@ packet (`xbar_network.toml`). At most 3.2% of the packets may be lost.
 | at least 2 packets, 1 step late | 3.164% | 3.351% | rejected only by the network |
 | empty or not, 1 step late | 3.585% | 3.761% | rejected |
 
-## 5. Checks
+## 6. Checks
 
 - [`tests/test_views.py`](../../tests/test_views.py) runs random programs on random histories. No value changes
   with an observation outside its view, and no age can be raised. It compares the stages of 1,000 random programs
@@ -133,6 +190,12 @@ packet (`xbar_network.toml`). At most 3.2% of the packets may be lost.
 - [`tests/test_floors.py`](../../tests/test_floors.py) solves 500 random networks exactly, as one chain. No
   bound is above the true loss or the true share of steps. For links that keep nothing, the bound is the true
   loss.
+- [`tests/test_contracts.py`](../../tests/test_contracts.py) compares contracts with exact chains of small networks: links
+  in a row, streams that meet again, programs with a period, limited space and waiting times. No bound is below the
+  truth. In some networks whose streams meet again, the rule for independent streams gives a bound that is too low. Every
+  rule is also compared with its written-out form, and 18 mistakes planted in the code all make a test fail.
+- Three of the schedulers that have the common interface were simulated for 160 million steps on two links in a row. All
+  shares of steps and packets were below the bounds.
 - `network_sim.c` is a simulator written by hand. It runs the finished programs in the four networks with limited
   buffers (`floors_study.py --simulate 150`). The table shows losses in a million packets of flow 0.
 
@@ -146,12 +209,15 @@ packet (`xbar_network.toml`). At most 3.2% of the packets may be lost.
 With 32 switches the proved upper limit is 5.07705, so the true loss is very close to it. The ten runs for this
 network together have 149 billion packets.
 
-## 6. Limits
+## 7. Limits
 
 - Φ looks at one step. If a link can keep everything that one step can bring in excess of its rate, the bound is
   only the sum of the floors. For larger rooms it says nothing about the links.
 - The bound covers loss and queues. Limits on waiting times still cover the switch alone.
 - Links must form trees with independent inputs. Loops, common clocks and flows that split and meet again are
   refused.
+- Contracts bound rare events from above by adding up windows. Without a register, the chances are up to 251 times too
+  high. A program with a period has a contract but no bound on its waiting times yet.
+- The moments of contracts and all rounding are proved on paper only.
 - The floors of partial views, modules without a period, and modules with several packets per step are proved on
   paper only.
