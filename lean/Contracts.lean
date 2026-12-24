@@ -5,7 +5,9 @@ A contract is a table `T` with P(k or more packets in n steps in a row) ≤ T n 
 gives the contract `T` to a network `a` of modules and links, by the rules of contracts.py:
 
   source      a module has the contract that is written down for it
-  larger      a contract may be replaced by a larger one
+  larger      a contract may be replaced by a larger one. A window may use the value of a longer one, and every
+              chance is at most 1
+  part        some of the packets of a stream, for example those that go to another link
   apart       streams without a common source add up as independent numbers
   shared      with a common source, only a weaker sum holds
   link        what a link sends
@@ -17,7 +19,7 @@ Modules appear only through their contracts, so the proof for a network stays va
 another one with the same contract.
 
 Trusted: Lean, and that `held` and `sent` describe a link. Not covered: the moments that contracts.py uses for
-long windows, and its rounding.
+long windows, its bounds on losses and waits, that the table it computes for a program is right, and rounding.
 
     lean -o Observation.olean Observation.lean && LEAN_PATH=. lean -o Network.olean Network.lean &&
     LEAN_PATH=. lean Contracts.lean
@@ -46,26 +48,39 @@ theorem window_le {a b : Nat → Nat} (h : ∀ t, a t ≤ b t) (s n : Nat) : win
   | zero => exact Nat.le_refl _
   | succ n ih => exact Nat.add_le_add ih (h _)
 
+theorem window_long (a : Nat → Nat) (s : Nat) {n l : Nat} (h : n ≤ l) : window a s n ≤ window a s l := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
+  rw [window_add]; exact Nat.le_add_right _ _
+
 theorem window_both (a b : Nat → Nat) (s n : Nat) :
     window (fun t => a t + b t) s n = window a s n + window b s n := by
   induction n with
   | zero => rfl
   | succ n ih => simp only [window, ih]; omega
 
-/-- What a link holds before step `t`. It sends `r` packets per step and keeps at most `room`. -/
-def held (r room : Nat) (a : Nat → Nat) : Nat → Nat
-  | 0 => 0
-  | t + 1 => min room (held r room a t + a t - r)
+/-- What a link keeps of `x` packets. It may have a limit. -/
+def keep : Option Nat → Nat → Nat
+  | none, x => x
+  | some room, x => min room x
 
-def sent (r room : Nat) (a : Nat → Nat) (t : Nat) : Nat := min r (held r room a t + a t)
+theorem keep_le (room : Option Nat) (x : Nat) : keep room x ≤ x := by
+  cases room <;> simp only [keep] <;> omega
+
+/-- What a link holds before step `t`. It sends `r` packets per step and keeps what `room` allows. -/
+def held (r : Nat) (room : Option Nat) (a : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | t + 1 => keep room (held r room a t + a t - r)
+
+def sent (r : Nat) (room : Option Nat) (a : Nat → Nat) (t : Nat) : Nat := min r (held r room a t + a t)
 
 /-- A link that holds packets has had a window with more than it can send. -/
-theorem burst {r room : Nat} {a : Nat → Nat} {t b : Nat} (hb : 0 < b) (h : b ≤ held r room a t) :
+theorem burst {r : Nat} {room : Option Nat} {a : Nat → Nat} {t b : Nat} (hb : 0 < b) (h : b ≤ held r room a t) :
     ∃ n < t, b + (n + 1) * r ≤ window a (t - (n + 1)) (n + 1) := by
   induction t generalizing b with
   | zero => simp only [held] at h; omega
   | succ t ih =>
     simp only [held] at h
+    have := keep_le room (held r room a t + a t - r)
     have h1 : b + r ≤ held r room a t + a t := by omega
     by_cases c : held r room a t = 0
     · refine ⟨0, by omega, ?_⟩
@@ -77,16 +92,17 @@ theorem burst {r room : Nat} {a : Nat → Nat} {t b : Nat} (hb : 0 < b) (h : b �
       have e' : t - (n + 1) + (n + 1) = t := by omega
       rw [e, window, e', Nat.add_mul (n + 1) 1 r]; omega
 
-theorem sent_window (r room : Nat) (a : Nat → Nat) (s n : Nat) :
+theorem sent_window (r : Nat) (room : Option Nat) (a : Nat → Nat) (s n : Nat) :
     window (sent r room a) s n + held r room a (s + n) ≤ held r room a s + window a s n := by
   induction n with
   | zero => simp [window]
   | succ n ih =>
     have : sent r room a (s + n) + held r room a (s + n + 1) ≤ held r room a (s + n) + a (s + n) := by
+      have := keep_le room (held r room a (s + n) + a (s + n) - r)
       simp only [sent, held]; omega
     simp only [window, ← Nat.add_assoc]; omega
 
-theorem sent_most (r room : Nat) (a : Nat → Nat) (s n : Nat) : window (sent r room a) s n ≤ n * r := by
+theorem sent_most (r : Nat) (room : Option Nat) (a : Nat → Nat) (s n : Nat) : window (sent r room a) s n ≤ n * r := by
   induction n with
   | zero => simp [window]
   | succ n ih =>
@@ -94,7 +110,7 @@ theorem sent_most (r room : Nat) (a : Nat → Nat) (s n : Nat) : window (sent r 
     simp only [window, Nat.add_mul]; omega
 
 /-- What a link sends has come in a window that starts at the same time or earlier. -/
-theorem departures (r room : Nat) (a : Nat → Nat) (s n : Nat) :
+theorem departures (r : Nat) (room : Option Nat) (a : Nat → Nat) (s n : Nat) :
     ∃ m < s + 1, window (sent r room a) s n + m * r ≤ window a (s - m) (m + n) := by
   have h := sent_window r room a s n
   by_cases c : held r room a s = 0
@@ -276,6 +292,11 @@ theorem chance_nonneg (h : Laws P) (N : Nat) (o) (p : (Nat → O) → Prop) [∀
   have := draw_le h N (fun o => ind_nonneg (p o)) o
   rwa [draw_const h] at this
 
+theorem chance_le_one (h : Laws P) (N : Nat) (o) (p : (Nat → O) → Prop) [∀ o, Decidable (p o)] :
+    chance P N o p ≤ 1 := by
+  have := draw_le h N (F := fun o => ind (p o)) (G := fun _ => 1) (fun o => by simp only [ind]; split <;> grind) o
+  rwa [draw_const h] at this
+
 theorem chance_some (h : Laws P) (N : Nat) (o) {p : (Nat → O) → Prop} [∀ o, Decidable (p o)] {n : Nat}
     {q : Nat → (Nat → O) → Prop} [∀ i o, Decidable (q i o)] (hp : ∀ o, p o → ∃ i < n, q i o) :
     chance P N o p ≤ sum n fun i => chance P N o (q i) := by
@@ -332,24 +353,30 @@ theorem conv_le {T T' S S' : Nat → Rat} (hT : ∀ i, T i ≤ T' i) (hS : ∀ i
 
 abbrev Table := Nat → Nat → Rat
 
-/-- `source m j` is output `j` of module `m`. `link r room a` sends `r` packets per step and keeps at most `room`. -/
+/-- `source m j` is output `j` of module `m`. `link r room a` sends `r` packets per step and keeps what `room` allows.
+`part i a` has some of the packets of `a`. -/
 inductive Net
   | source (m j : Nat)
   | join (a b : Net)
-  | link (r room : Nat) (a : Net)
+  | link (r : Nat) (room : Option Nat) (a : Net)
+  | part (i : Nat) (a : Net)
 
 def Net.sources : Net → List Nat
   | .source m _ => [m]
   | .join a b => a.sources ++ b.sources
   | .link _ _ a => a.sources
+  | .part _ a => a.sources
 
-/-- What the network sends per step. `M m j x` is what module `m` sends on its output `j` in outcome `x`. -/
-def Net.out (M : Nat → Nat → O → Nat → Nat) : Net → (Nat → O) → Nat → Nat
+/-- What the network sends per step. `M m j x` is what module `m` sends on its output `j` in outcome `x`. At most
+`F i xs t` packets of step `t` are in part `i`, where `xs` are the outcomes of the sources of the whole stream. -/
+def Net.out (M : Nat → Nat → O → Nat → Nat) (F : Nat → List O → Nat → Nat) : Net → (Nat → O) → Nat → Nat
   | .source m j, o => M m j (o m)
-  | .join a b, o => fun t => a.out M o t + b.out M o t
-  | .link r room a, o => sent r room (a.out M o)
+  | .join a b, o => fun t => a.out M F o t + b.out M F o t
+  | .link r room a, o => sent r room (a.out M F o)
+  | .part i a, o => fun t => min (a.out M F o t) (F i (a.sources.map o) t)
 
-theorem Net.out_on (M : Nat → Nat → O → Nat → Nat) (a : Net) : On a.sources (a.out M) := by
+theorem Net.out_on (M : Nat → Nat → O → Nat → Nat) (F : Nat → List O → Nat → Nat) (a : Net) :
+    On a.sources (a.out M F) := by
   induction a with
   | source m j => intro o o' e; simp only [Net.out, e m (by simp [Net.sources])]
   | join a b iha ihb =>
@@ -357,6 +384,10 @@ theorem Net.out_on (M : Nat → Nat → O → Nat → Nat) (a : Net) : On a.sour
     simp only [Net.out]
     rw [iha o o' fun i hi => e i (by simp [Net.sources, hi]), ihb o o' fun i hi => e i (by simp [Net.sources, hi])]
   | link r room a ih => intro o o' e; simp only [Net.out, ih o o' e]
+  | part i a ih =>
+    intro o o' e
+    have w : a.sources.map o = a.sources.map o' := List.map_congr_left e
+    simp only [Net.out, ih o o' e, w]
 
 def Meets (P : Nat → List (O × Rat)) (N : Nat) (o : Nat → O) (X : (Nat → O) → Nat → Nat) (T : Table) : Prop :=
   ∀ s n k, chance P N o (fun o => k ≤ window (X o) s n) ≤ T n k
@@ -370,7 +401,8 @@ end
 /-- The typing rules. `C m j` is the contract of output `j` of module `m`. -/
 inductive Has (C : Nat → Nat → Table) : Net → Table → Prop
   | source (m j) : Has C (.source m j) (C m j)
-  | larger {a T U} (h : Has C a T) (le : ∀ n k, T n k ≤ U n k) : Has C a U
+  | larger {a T U} (h : Has C a T) (le : ∀ n k, (∃ l, n ≤ l ∧ T l k ≤ U n k) ∨ 1 ≤ U n k) : Has C a U
+  | part {a T} (i) (h : Has C a T) : Has C (.part i a) T
   | apart {a b T S} (ha : Has C a T) (hb : Has C b S) (d : ∀ i ∈ a.sources, i ∉ b.sources)
       (down : ∀ n k, T n (k + 1) ≤ T n k) : Has C (.join a b) fun n => conv (T n) (S n)
   | shared {a b T S U} (ha : Has C a T) (hb : Has C b S)
@@ -380,18 +412,24 @@ inductive Has (C : Nat → Nat → Table) : Net → Table → Prop
 
 variable {O : Type} {P : Nat → List (O × Rat)}
 
-theorem sound (h : Laws P) (N : Nat) (o) {M : Nat → Nat → O → Nat → Nat} {C : Nat → Nat → Table}
-    (meet : ∀ m j, Meets P N o (Net.out M (.source m j)) (C m j)) {a : Net} {T : Table} (t : Has C a T) :
-    Meets P N o (a.out M) T := by
+theorem sound (h : Laws P) (N : Nat) (o) {M : Nat → Nat → O → Nat → Nat}
+    {F : Nat → List O → Nat → Nat} {C : Nat → Nat → Table}
+    (meet : ∀ m j, Meets P N o (Net.out M F (.source m j)) (C m j)) {a : Net} {T : Table} (t : Has C a T) :
+    Meets P N o (a.out M F) T := by
   induction t with
   | source m j => exact meet m j
-  | larger _ le ih => exact fun s n k => Rat.le_trans (ih s n k) (le n k)
+  | larger _ le ih =>
+    intro s n k
+    rcases le n k with ⟨l, hl, q⟩ | q
+    · exact Rat.le_trans (chance_le h N o fun _ hk => Nat.le_trans hk (window_long _ s hl)) (Rat.le_trans (ih s l k) q)
+    · exact Rat.le_trans (chance_le_one h N o _) q
+  | part i _ ih => exact Certsyn.Contracts.part h ih fun _ _ => Nat.min_le_left _ _
   | @apart a b T S _ _ d down iha ihb =>
     intro s n k
-    have w : ∀ o, window ((Net.join a b).out M o) s n = window (a.out M o) s n + window (b.out M o) s n :=
+    have w : ∀ o, window ((Net.join a b).out M F o) s n = window (a.out M F o) s n + window (b.out M F o) s n :=
       fun o => window_both _ _ s n
-    have on (c : Net) : On c.sources fun o => window (c.out M o) s n := fun o o' e => by
-      simp only [c.out_on M o o' e]
+    have on (c : Net) : On c.sources fun o => window (c.out M F o) s n := fun o o' e => by
+      simp only [c.out_on M F o o' e]
     simp only [w]
     rw [chance_apart h N o d (on a) (on b) k]
     exact conv_le (fun i => iha s n i) (fun i => ihb s n i) (fun i => chance_nonneg h N o _)
@@ -400,13 +438,13 @@ theorem sound (h : Laws P) (N : Nat) (o) {M : Nat → Nat → O → Nat → Nat}
   | @shared a b T S U _ _ le iha ihb =>
     intro s n k
     obtain ⟨i, hi, l⟩ := le n k
-    have w : ∀ o, window ((Net.join a b).out M o) s n = window (a.out M o) s n + window (b.out M o) s n :=
+    have w : ∀ o, window ((Net.join a b).out M F o) s n = window (a.out M F o) s n + window (b.out M F o) s n :=
       fun o => window_both _ _ s n
-    have c := chance_some h N o (n := 2) (p := fun o => k ≤ window ((Net.join a b).out M o) s n)
-      (q := fun z o => if z = 0 then i ≤ window (a.out M o) s n else k + 1 - i ≤ window (b.out M o) s n)
+    have c := chance_some h N o (n := 2) (p := fun o => k ≤ window ((Net.join a b).out M F o) s n)
+      (q := fun z o => if z = 0 then i ≤ window (a.out M F o) s n else k + 1 - i ≤ window (b.out M F o) s n)
       fun o hk => by
         rw [w] at hk
-        by_cases c : i ≤ window (a.out M o) s n
+        by_cases c : i ≤ window (a.out M F o) s n
         · exact ⟨0, by omega, by simpa using c⟩
         · exact ⟨1, by omega, by simp; omega⟩
     simp only [sum, ite_true, Nat.one_ne_zero, ite_false] at c
@@ -417,20 +455,21 @@ theorem sound (h : Laws P) (N : Nat) (o) {M : Nat → Nat → O → Nat → Nat}
     intro s n k
     by_cases c : k ≤ n * r
     · refine Rat.le_trans (chance_some h N o (n := s + 1)
-        (q := fun m o => k + m * r ≤ window (a.out M o) (s - m) (m + n)) fun o hk => ?_)
+        (q := fun m o => k + m * r ≤ window (a.out M F o) (s - m) (m + n)) fun o hk => ?_)
         (Rat.le_trans (sum_le fun m _ => ih (s - m) (m + n) (k + m * r)) (le n k c (s + 1)))
-      obtain ⟨m, hm, hw⟩ := departures r room (a.out M o) s n
+      obtain ⟨m, hm, hw⟩ := departures r room (a.out M F o) s n
       exact ⟨m, hm, Nat.le_trans (Nat.add_le_add_right hk _) hw⟩
     · refine Rat.le_trans (chance_le h N o (q := fun _ => False) fun o hk => ?_) ?_
-      · exact c (Nat.le_trans hk (sent_most r room (a.out M o) s n))
+      · exact c (Nat.le_trans hk (sent_most r room (a.out M F o) s n))
       · simp only [chance, ind, ite_false, draw_const h]; exact pos n k
 
 /-- The chance that a link holds `b` packets or more. -/
-theorem backlog (h : Laws P) (N : Nat) (o) {M : Nat → Nat → O → Nat → Nat} {C : Nat → Nat → Table}
-    (meet : ∀ m j, Meets P N o (Net.out M (.source m j)) (C m j)) {a : Net} {T : Table} (t : Has C a T)
-    (r room s : Nat) {b : Nat} (hb : 0 < b) :
-    chance P N o (fun o => b ≤ held r room (a.out M o) s) ≤ sum s fun n => T (n + 1) (b + (n + 1) * r) :=
-  Rat.le_trans (chance_some h N o (q := fun m o => b + (m + 1) * r ≤ window (a.out M o) (s - (m + 1)) (m + 1))
+theorem backlog (h : Laws P) (N : Nat) (o) {M : Nat → Nat → O → Nat → Nat}
+    {F : Nat → List O → Nat → Nat} {C : Nat → Nat → Table}
+    (meet : ∀ m j, Meets P N o (Net.out M F (.source m j)) (C m j)) {a : Net} {T : Table} (t : Has C a T)
+    (r : Nat) (room : Option Nat) (s : Nat) {b : Nat} (hb : 0 < b) :
+    chance P N o (fun o => b ≤ held r room (a.out M F o) s) ≤ sum s fun n => T (n + 1) (b + (n + 1) * r) :=
+  Rat.le_trans (chance_some h N o (q := fun m o => b + (m + 1) * r ≤ window (a.out M F o) (s - (m + 1)) (m + 1))
     fun _ hk => burst hb hk) (sum_le fun _ _ => sound h N o meet t _ _ _)
 
 #print axioms sound

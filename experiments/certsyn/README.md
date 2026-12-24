@@ -192,7 +192,7 @@ eight packets or more, and heavier traffic, the better condition is worth one st
 | buffers of four networks with two or three links | the least room that any independent programs without a period need at each link, 3 to 5 packets, is proved to be enough for a finished program. Flow 0 then loses at most 1 packet in 100,000 in the whole network |
 | eight crossbars on two shared links, at most 3.2% loss | programs that see every length and act one step late are not ruled out for one crossbar (they lose at least 3.038%), and are rejected in the network (3.228%). A program in time is proved to lose at most 2.967% |
 | contracts for two links in a row | from the contract of one switch, the second link is proved to reach 4 packets at most one step in a million with the scheduler that paces its packets, and 23 with the one without a register. The sharper proofs for given programs have 4 and 19 |
-| one interface for many schedulers | an interface made from eight schedulers is proved once in four networks. Of 24 others, 11 have it and can be used there without a new proof |
+| one interface for many schedulers | an interface made from eight schedulers is proved once in four networks. Of 24 others, 11 have it and can be used there without a new proof for flow 0 |
 
 ## How it works
 
@@ -303,7 +303,8 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python experiments/certsyn/deadline_study.py     # write a scheduler for a deadline (--drops: may drop packets)
 .venv/bin/python experiments/certsyn/types_study.py        # types of finished programs and of holes
 .venv/bin/python experiments/certsyn/floors_study.py       # lower bounds for networks (--simulate 150 for more simulations)
-.venv/bin/python experiments/certsyn/contract_study.py     # contracts, and which schedulers can replace others (--jobs 4)
+.venv/bin/python experiments/certsyn/contract_study.py     # contracts, and which schedulers can replace others (--jobs 4,
+                                       # --only simulate for the simulations alone)
 .venv/bin/python experiments/certsyn/large_queues.py       # template proofs on large queues
 .venv/bin/python experiments/certsyn/ablation.py           # the guided search against a random one
 .venv/bin/python experiments/certsyn/exact_study.py        # the checker verified in Lean (needs Lean 4)
@@ -324,6 +325,7 @@ PYTHONPATH=src .venv/bin/python -m certsyn synth   experiments/certsyn/sched2.to
 .venv/bin/python tests/test_views.py                       # types and their Lean checker
 .venv/bin/python tests/test_floors.py                      # lower bounds for networks
 .venv/bin/python tests/test_contracts.py                   # contracts (needs Lean 4)
+.venv/bin/python tests/plant_contracts.py                  # do these tests find planted mistakes? (a minute)
 (cd lean && lean -o /tmp/Observation.olean Observation.lean && LEAN_PATH=/tmp lean -o /tmp/Network.olean Network.lean \
   && LEAN_PATH=/tmp lean Contracts.lean)
                                        # the proofs for types, networks and contracts (needs Lean 4, seconds)

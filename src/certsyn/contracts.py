@@ -28,7 +28,8 @@ share a clock, need no other rule. All bounds are for the long run, as in compos
 compose.py proves sharper bounds for given programs, from the joint law of the packets in a window and in its
 first step. Those bounds are not monotone, so they hold for these programs only.
 
-lean/Contracts.lean proves the rules, without the moments."""
+lean/Contracts.lean proves the rules, without the moments and the bounds on losses and waits. The arguments for
+those, and for rounding, are in contract-types.md of the proposal."""
 
 from __future__ import annotations
 
@@ -80,22 +81,25 @@ class Contract:
         return np.maximum(self.tail - np.pad(self.tail, ((0, 0), (0, 1)))[:, 1:], 0.0) + 4 * EPS * self.tail
 
     def of(self, *sources: str) -> Contract:
-        """The same table for a stream with these sources."""
+        """The same table for another stream, which depends on these sources and nothing else."""
         return Contract(self.horizon, self.tail, self.moments, frozenset(sources))
 
     def __le__(self, other: Contract) -> bool:
-        """Whether every stream that meets this contract meets the other one."""
+        """Whether every stream that meets this contract meets the other one. It may not have further sources."""
+        if self.horizon != other.horizon or not self.sources <= other.sources:
+            return False
         a, b = _same_width(self.tail, other.tail)
-        return self.horizon == other.horizon and bool((a <= b).all()) and all(
+        return bool((a <= b).all()) and all(
             t in self.moments and self.moments[t][0] <= x and self.moments[t][1] <= m
             for t, (x, m) in other.moments.items())
 
     def __or__(self, other: Contract) -> Contract:
         """The smallest contract that both streams meet."""
+        if self.horizon != other.horizon:
+            raise ValueError("the contracts have different horizons")
         a, b = _same_width(self.tail, other.tail)
         moments = {t: tuple(map(max, self.moments[t], other.moments[t])) for t in self.moments.keys() & other.moments}
         return Contract(self.horizon, np.maximum(a, b), moments, self.sources | other.sources)
-
 
     def loosened(self, factor: float = 1.05, plus: float = 1e-9, spare: float = 0.002, most: float = 0.25) -> Contract:
         """A larger contract that leaves room for other modules: all chances are `factor` times larger plus `plus`,
@@ -156,7 +160,7 @@ def join(*streams: Contract) -> Contract:
 
 def copies(c: Contract, count: int, name: str) -> Contract:
     """The contract of `count` streams from as many modules of the same kind. Their sources are called after
-    `name`, so another use of the same name means the same modules."""
+    `name`: the same name means the same modules, and another name means modules that are independent of them."""
     out, power, left = None, c, count
     while left:
         if left & 1:
@@ -164,7 +168,7 @@ def copies(c: Contract, count: int, name: str) -> Contract:
         left >>= 1
         if left:
             power = _apart(power, power)
-    return out.of(*(f"{name}{i}.{s}" for s in c.sources for i in range(count)))
+    return out.of(*(f"{name}[{i}].{s}" for s in c.sources for i in range(count)))
 
 
 def _apart(a: Contract, b: Contract) -> Contract:
@@ -199,6 +203,8 @@ def _shared(a: Contract, b: Contract) -> Contract:
                 v = min((v for v in b.moments if v >= need * (1 - 1e-12)), default=None)
                 if v:
                     x, m = (t / u * a.moments[u][i] + t / v * b.moments[v][i] for i in (0, 1))
+                    more = 2e-12 * t * (a.most + b.most)           # if v is slightly too small
+                    x, m = x + more * a.horizon, m + more
                     if best is None or m < best[1]:
                         best = x, m
         if best:
@@ -210,11 +216,16 @@ def _up(x: float) -> float:
     return x + 16 * EPS * (abs(x) + 1)
 
 
+def _spare(theta: float, rate: int, m: float) -> float:
+    """At most theta * rate - m."""
+    return theta * rate - m - 4 * EPS * (theta * rate + abs(m))
+
+
 def _long(c: Contract, rate: int, start) -> np.ndarray:
     """sum over n > H of P(a window of n steps brings start + (n - H) * rate packets or more)."""
     best = np.full(np.shape(start), np.inf)
     for t, (x, m) in c.moments.items():
-        spare = t * rate - m
+        spare = _spare(t, rate, m)
         if spare > 1e-9:
             y = x - spare - t * np.asarray(start, float)
             best = np.minimum(best, np.exp(np.minimum(y + 16 * EPS * (abs(x) + t * np.abs(start) + 1), 700))
@@ -252,9 +263,9 @@ def output(c: Contract, rate: int) -> Contract:
     moments = {}
     for t in THETAS:
         moments[t] = t * r * H * (1 + 4 * EPS), t * r * (1 + 4 * EPS)
-        if t in c.moments and t * r - c.moments[t][1] > 1e-9:
+        if t in c.moments and _spare(t, r, c.moments[t][1]) > 1e-9:
             x, m = c.moments[t]
-            moments[t] = _up(x - np.log(-np.expm1(m - t * r)) + 1e-12), m
+            moments[t] = _up(x - np.log(-np.expm1(-_spare(t, r, m))) + 1e-12), m
     return Contract(H, tail, moments, c.sources)
 
 
@@ -267,10 +278,11 @@ def lost(c: Contract, rate: int, room: int) -> float:
 @dataclass(frozen=True)
 class Interface:
     """What the rest of a network may rely on: what a module sends, at least how many packets per step on
-    average, at most how many it loses per step, and [w] the share of its packets that wait more than w steps."""
+    average, at most how many of each flow it loses per step, and [w] the share of its packets that wait more than
+    w steps."""
     sends: Contract
     sent: float
-    lost: float
+    lost: np.ndarray
     waits: np.ndarray
 
     def of(self, *sources: str) -> Interface:
@@ -278,36 +290,46 @@ class Interface:
 
     def __le__(self, other: Interface) -> bool:
         """Whether a module with this interface can take the place of every module with the other one."""
-        return (self.sends <= other.sends and self.sent >= other.sent and self.lost <= other.lost
-                and bool((self.waits <= other.waits).all()))
+        return (self.sends <= other.sends and self.sent >= other.sent and self._like(other)
+                and bool((self.lost <= other.lost).all() and (self.waits <= other.waits).all()))
 
     def __or__(self, other: Interface) -> Interface:
         """The smallest interface that both modules have."""
-        return Interface(self.sends | other.sends, min(self.sent, other.sent), max(self.lost, other.lost),
+        if not self._like(other):
+            raise ValueError("the interfaces have different flows or waits")
+        return Interface(self.sends | other.sends, min(self.sent, other.sent), np.maximum(self.lost, other.lost),
                          np.maximum(self.waits, other.waits))
 
+    def _like(self, other: Interface) -> bool:
+        return self.lost.shape == other.lost.shape and self.waits.shape == other.waits.shape
 
     def loosened(self, factor: float = 1.05, plus: float = 1e-9, spare: float = 0.002) -> Interface:
-        return Interface(self.sends.loosened(factor, plus, spare), self.sent - spare, self.lost * factor + plus,
-                         np.minimum(self.waits * factor + plus, 1.0))
+        return Interface(self.sends.loosened(factor, plus, spare), max(self.sent - spare, self.sent / 2),
+                         self.lost * factor + plus, np.minimum(self.waits * factor + plus, 1.0))
 
 
 def interface(P, name: str, queue, sent, lost, most: int = 160, horizon: int = 500) -> Interface:
-    """The interface of a program with one queue: what the queue holds after the step that led to each state, how
-    many packets left it in that step, and how many the next step loses on average."""
-    sent, lost = np.asarray(sent, dtype=int), np.asarray(lost, dtype=float)
+    """The interface of a program, for the packets of one queue: what the queue holds after the step that led to each
+    state, and how many packets left it in that step. `lost` has a row for every flow of the program, with how many
+    packets the next step loses on average."""
+    sent, lost = np.asarray(sent, dtype=int), np.atleast_2d(np.asarray(lost, dtype=float))
     pi = Module(P, np.arange(len(sent))).pi                        # upper bounds, with a total just above 1
     mean = sum(1.0 - float(pi[sent < k].sum()) - 2 * len(pi) * EPS for k in range(1, int(sent.max()) + 1))
-    return Interface(program(P, sent, name, horizon), mean, float(pi @ lost) * (1 + 2 * len(pi) * EPS),
+    return Interface(program(P, sent, name, horizon), mean, lost @ pi * (1 + 2 * len(pi) * EPS),
                      switch(P, queue, sent, most)[0])
 
 
-def waits(own: Interface, count: int, path: list) -> np.ndarray:
+def waits(own: Interface, count: int, name: str, path: list) -> np.ndarray:
     """[w]: a bound on the share of the packets of `count` modules with the interface `own` that wait more than w
     steps, at their module and at the links of `path` together. `path` has a pair for every link: the contracts of
-    the streams that join there, and the rate. All queues are first in, first out."""
+    the streams that join there, and the rate. All queues are first in, first out. The modules get the names that
+    `copies` gives them, so other streams of the same modules in `path` need these names as well."""
+    if own.sent <= 0:
+        raise ValueError("the modules may send nothing, so a share of their packets has no bound")
+    if any(own.sends.sources & c.sources for others, _ in path for c in others):
+        raise ValueError(f"a stream on the path has a source of `own`: is it one of the modules called {name}?")
     total, w = own.waits, np.arange(len(own.waits))
-    stream, brought = copies(own.sends, count, "own"), count * own.sends.most
+    stream, brought = copies(own.sends, count, name), count * own.sends.most
     for others, rate in path:
         stream = join(stream, *others)
         high = np.append(backlog(stream, rate, int(w[-1]) * rate + brought), 0.0)
